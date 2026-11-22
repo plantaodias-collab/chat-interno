@@ -6060,6 +6060,35 @@ io.on('connection', (socket) => {
 // ADMIN — VISUALIZADOR DE CONVERSAS
 // ─────────────────────────────────────────────────────────────────────────────
 
+const adminMessageDayFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: APP_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit'
+});
+
+function getAdminMessageFilters(query) {
+  const inicio = query.data_inicio ?? '';
+  const fim = query.data_fim ?? '';
+  for (const value of [inicio, fim]) {
+    if (value === '') continue;
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return { erro: 'Data inválida. Use AAAA-MM-DD.' };
+    const date = new Date(`${value}T00:00:00Z`);
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) return { erro: 'Data inválida.' };
+  }
+  if (inicio && fim && inicio > fim) return { erro: 'A data inicial deve ser anterior ou igual à data final.' };
+  return { inicio, fim, busca: normalizeSearchText(String(query.busca || query.q || '').slice(0, 200)) };
+}
+
+function matchesAdminMessageFilters(message, filters) {
+  if (filters.inicio || filters.fim) {
+    const date = new Date(message.criado_em);
+    if (!Number.isFinite(date.getTime())) return false;
+    const parts = Object.fromEntries(adminMessageDayFormatter.formatToParts(date).map((part) => [part.type, part.value]));
+    const day = `${parts.year}-${parts.month}-${parts.day}`;
+    if ((filters.inicio && day < filters.inicio) || (filters.fim && day > filters.fim)) return false;
+  }
+  const text = `${message.conteudo || ''} ${message.arquivo_nome_original || ''}`;
+  return !filters.busca || normalizeSearchText(text).includes(filters.busca);
+}
+
 // Lista todas as conversas (pares privados + grupos) com contagem
 function getAdminConversationMetaKey(tipo, values) {
   if (tipo === 'grupo') {
@@ -6171,12 +6200,14 @@ app.get('/api/admin/conversas/resumo/grupo/:grupoId', verificarToken, (req, res)
 
 app.get('/api/admin/busca-conversas', verificarToken, (req, res) => {
   if (!isAdminUser(req.userId)) return res.status(403).json({ erro: 'Acesso negado' });
+  const filters = getAdminMessageFilters(req.query);
+  if (filters.erro) return res.status(400).json({ erro: filters.erro });
   const q = String(req.query.q || '').trim().slice(0, 100);
-  if (q.length < 2) return res.status(400).json({ erro: 'Informe ao menos 2 caracteres' });
-  const normalizedQuery = normalizeSearchText(q);
+  filters.busca = normalizeSearchText(q);
+  if ((q && q.length < 2) || (!q && !filters.inicio && !filters.fim)) return res.status(400).json({ erro: 'Informe ao menos 2 caracteres ou selecione um período.' });
   const resultados = new Map();
   getAdminConversationMessages().forEach((m) => {
-    if (m.apagada || !normalizeSearchText(m.conteudo).includes(normalizedQuery)) return;
+    if (m.apagada || !matchesAdminMessageFilters(m, filters)) return;
     let tipo = 'grupo'; let key; let titulo;
     if (m.grupo_id) { key = getAdminConversationMetaKey('grupo', { grupoId: m.grupo_id }); titulo = db.grupos.find((g) => Number(g.id) === Number(m.grupo_id))?.nome || `Grupo #${m.grupo_id}`; }
     else if (m.usuario_destino_id) { tipo = 'privado'; key = getAdminConversationMetaKey('privado', { uid1: m.usuario_id, uid2: m.usuario_destino_id }); const nomes = [m.usuario_id, m.usuario_destino_id].map((id) => db.usuarios.find((u) => Number(u.id) === Number(id))?.nome || `#${id}`); titulo = nomes.join(' <-> '); }
@@ -6184,10 +6215,11 @@ app.get('/api/admin/busca-conversas', verificarToken, (req, res) => {
     const item = resultados.get(key) || { tipo, titulo, chave: key, ocorrencias: 0, amostras: [], ultima_em: m.criado_em, uid1: tipo === 'privado' ? Math.min(Number(m.usuario_id), Number(m.usuario_destino_id)) : null, uid2: tipo === 'privado' ? Math.max(Number(m.usuario_id), Number(m.usuario_destino_id)) : null, grupoId: tipo === 'grupo' ? Number(m.grupo_id) : null };
     item.ocorrencias++;
     if (new Date(m.criado_em || 0) > new Date(item.ultima_em || 0)) item.ultima_em = m.criado_em;
-    if (item.amostras.length < 3) item.amostras.push({ data: m.criado_em, usuario_nome: db.usuarios.find((u) => Number(u.id) === Number(m.usuario_id))?.nome || 'Desconhecido', trecho: String(m.conteudo || '').slice(0, 180) });
+    if (item.amostras.length < 3) item.amostras.push({ data: m.criado_em, usuario_nome: db.usuarios.find((u) => Number(u.id) === Number(m.usuario_id))?.nome || 'Desconhecido', trecho: String(m.conteudo || m.arquivo_nome_original || '').slice(0, 180) });
     resultados.set(key, item);
   });
-  res.json({ consulta: q, resultados: [...resultados.values()].sort((a, b) => new Date(b.ultima_em || 0) - new Date(a.ultima_em || 0)).slice(0, 50) });
+  const sorted = [...resultados.values()].sort((a, b) => new Date(b.ultima_em || 0) - new Date(a.ultima_em || 0));
+  res.json({ consulta: q, data_inicio: filters.inicio, data_fim: filters.fim, timezone: APP_TIMEZONE, total: sorted.length, resultados: sorted.slice(0, 50) });
 });
 
 app.post('/api/admin/conversas/meta', verificarToken, (req, res) => {
@@ -6225,39 +6257,35 @@ app.post('/api/admin/conversas/exportar', verificarToken, (req, res) => {
 // Mensagens de uma conversa privada (admin bypass — sem marcar como lida)
 app.get('/api/admin/conversas/privadas/:uid1/:uid2', verificarToken, (req, res) => {
   if (!isAdminUser(req.userId)) return res.status(403).json({ erro: 'Acesso negado' });
+  const filters = getAdminMessageFilters(req.query);
+  if (filters.erro) return res.status(400).json({ erro: filters.erro });
   const uid1 = parseInt(req.params.uid1, 10);
   const uid2 = parseInt(req.params.uid2, 10);
-  const { busca = '' } = req.query;
   const pagina = Math.max(1, Number.parseInt(req.query.pagina, 10) || 1);
   const porPagina = Math.min(10000, Math.max(1, Number.parseInt(req.query.por_pagina, 10) || 100));
   let msgs = getAdminConversationMessages().filter(
     (m) => (m.usuario_id === uid1 && m.usuario_destino_id === uid2) ||
             (m.usuario_id === uid2 && m.usuario_destino_id === uid1)
   ).map(enrichAdminMessage);
-  if (busca) {
-    const q = String(busca).toLowerCase();
-    msgs = msgs.filter((m) => String(m.conteudo || '').toLowerCase().includes(q));
-  }
+  msgs = msgs.filter((m) => matchesAdminMessageFilters(m, filters));
   const total = msgs.length;
   const offset = (pagina - 1) * porPagina;
-  res.json({ mensagens: msgs.slice(offset, offset + porPagina), total, pagina });
+  res.json({ mensagens: msgs.slice(offset, offset + porPagina), total, pagina, timezone: APP_TIMEZONE });
 });
 
 // Mensagens de um grupo (admin bypass)
 app.get('/api/admin/conversas/grupo/:grupoId', verificarToken, (req, res) => {
   if (!isAdminUser(req.userId)) return res.status(403).json({ erro: 'Acesso negado' });
+  const filters = getAdminMessageFilters(req.query);
+  if (filters.erro) return res.status(400).json({ erro: filters.erro });
   const grupoId = parseInt(req.params.grupoId, 10);
-  const { busca = '' } = req.query;
   const pagina = Math.max(1, Number.parseInt(req.query.pagina, 10) || 1);
   const porPagina = Math.min(10000, Math.max(1, Number.parseInt(req.query.por_pagina, 10) || 100));
   let msgs = getAdminConversationMessages().filter((m) => m.grupo_id === grupoId).map(enrichAdminMessage);
-  if (busca) {
-    const q = String(busca).toLowerCase();
-    msgs = msgs.filter((m) => String(m.conteudo || '').toLowerCase().includes(q));
-  }
+  msgs = msgs.filter((m) => matchesAdminMessageFilters(m, filters));
   const total = msgs.length;
   const offset = (pagina - 1) * porPagina;
-  res.json({ mensagens: msgs.slice(offset, offset + porPagina), total, pagina });
+  res.json({ mensagens: msgs.slice(offset, offset + porPagina), total, pagina, timezone: APP_TIMEZONE });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -196,6 +196,136 @@
 
     /* ── Toast ── */
     #toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 18px; font-size: 13px; z-index: 9999; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+
+    /* Administração: contraste, filtros explícitos e leitura sustentada. */
+    :root { --bg:#0f1b2b; --surface:#16263b; --surface2:#203249; --border:#30445d; --text:#edf3fa; --muted:#a9bcd3; --accent:#548ed4; color-scheme:dark; }
+    body { font-size:14px; line-height:1.45; }
+    button, input, select, textarea { font:inherit; }
+    button, a, summary { -webkit-tap-highlight-color:transparent; }
+    :is(button,a,input,textarea,select,summary):focus-visible { outline:2px solid #9bc8ff; outline-offset:3px; }
+    #appScreen { height:100dvh; }
+    .topbar { min-height:62px; flex:0 0 62px; padding-inline:24px; background:#13233a; }
+    .topbar-brand { font-size:14px; font-weight:650; letter-spacing:0; }
+    .topbar-brand span { margin-left:10px; padding-left:12px; border-left:1px solid var(--border); font-weight:450; color:var(--muted); }
+    .topbar-user { font-size:12px; color:#c5d5e8; }
+    .sidebar { width:216px; padding:18px 12px; background:#13233a; gap:5px; }
+    .sidebar-section { color:#92aac6; font-size:10px; letter-spacing:.1em; margin-top:6px; }
+    .tab-btn { min-height:40px; color:#becee1; font-size:13px; border:1px solid transparent; }
+    .tab-btn.active { color:#e4f0ff; background:#25476e; border-color:#426a97; font-weight:600; }
+    .tab-btn:hover { background:#203b59; }
+    .content { height:auto; padding:24px; }
+    .panel:not(#panel-conversas) { max-width:1540px; margin-inline:auto; }
+    .panel-title { font-size:24px; font-weight:650; letter-spacing:-.025em; margin-bottom:6px; }
+    .panel-description { color:var(--muted); margin-bottom:20px; font-size:13px; }
+    .field { min-height:38px; padding:8px 11px; border-color:#3d536f; background:#192d44; font-size:13px; }
+    .field::placeholder { color:#9bb0c9; opacity:1; }
+    .field:focus { border-color:#80b3ee; box-shadow:0 0 0 3px rgba(111,165,230,.10); }
+    label { display:grid; gap:5px; min-width:0; font-size:12px; color:#becee1; }
+    .btn { min-height:36px; padding:8px 13px; font-size:12px; font-weight:600; }
+    .btn-sm { min-height:30px; padding:5px 9px; }
+    .btn-primary { background:#356eae; }
+    .btn-primary:hover { background:#457fbe; }
+    .btn-secondary { background:#223a55; border-color:#3a5676; }
+    .btn-danger { background:#552b36; color:#ffd7de; border:1px solid #864553; }
+    .btn-danger:hover { background:#753342; }
+    .admin-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px; }
+    .user-summary { display:flex; flex-wrap:wrap; gap:12px 28px; margin:0 0 18px; color:var(--muted); }
+    .user-summary strong { color:var(--text); font-size:20px; font-weight:600; margin-right:5px; }
+    .user-create { display:grid; grid-template-columns:minmax(160px,1fr) minmax(220px,1.2fr) auto; gap:14px; align-items:end; max-width:900px; margin-bottom:22px; }
+    .user-tools { display:flex; align-items:end; flex-wrap:wrap; gap:12px; margin:0 0 14px; }
+    .user-tools label:first-child { flex:0 1 360px; }
+    .user-tools label:nth-child(2) { width:150px; }
+    #usuariosContagem { margin-left:auto; font-size:12px; color:var(--muted); padding-bottom:10px; }
+    #listaUsuarios { overflow:auto; max-height:calc(100dvh - 405px); min-height:150px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
+    .data-table th { position:sticky; top:0; z-index:1; background:#1d324c; color:#c0d3e9; font-size:11px; font-weight:600; padding:12px; letter-spacing:.04em; }
+    .data-table td { padding:11px 12px; border-color:#293b51; }
+    .data-table tr:hover td { background:#203952; }
+    .badge { font-size:11px; font-weight:550; padding:3px 8px; }
+    .badge-grey { color:#c1cfe0; }
+    .conv-page-head { align-items:center; margin-bottom:12px; }
+    .conv-page-subtitle { font-size:13px; margin-top:5px; }
+    .conv-head-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .conv-count-badge { font-size:12px; font-weight:550; color:#bcd8ff; background:#203b5c; border-color:#3b587c; }
+    .conv-search-form { display:grid; grid-template-columns:minmax(190px,1fr) 150px 150px auto; gap:10px 12px; align-items:end; margin-bottom:14px; padding:13px 14px; flex:0 0 auto; }
+    .conv-search-actions { display:flex; gap:7px; }
+    .conv-search-help { grid-column:1 / -1; color:var(--muted); font-size:11px; }
+    .conv-layout { grid-template-columns:minmax(260px,310px) minmax(0,1fr); border-radius:12px; background:#101f31; }
+    .conv-list-col { background:#14253b; }
+    .conv-list-tools { background:transparent; max-height:50%; overflow-y:auto; flex:0 0 auto; padding:13px; }
+    .conv-extra-filters { margin-top:10px; }
+    .conv-extra-filters summary, .conv-management summary { font-size:12px; color:#adcbed; cursor:pointer; padding:4px 0; }
+    #convBuscaGlobalResultados { min-height:0; max-height:45%; overflow:auto; flex:0 1 auto; padding:10px; border-bottom:1px solid var(--border); background:#192f49; }
+    #convBuscaGlobalResultados:empty { display:none; }
+    .global-result-heading { color:#c0d2e8; font-size:12px; padding:4px; }
+    .global-result { display:grid; gap:4px; width:100%; padding:9px; margin:7px 0 0; text-align:left; background:#244260; border:1px solid #456889; border-radius:8px; color:var(--text); cursor:pointer; }
+    .global-result:hover { background:#30567d; }
+    .global-result strong { font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .global-result span, .global-result small { font-size:11px; color:#c5d6e9; overflow-wrap:anywhere; }
+    .conv-item { display:block; width:100%; text-align:left; background:transparent; border:0; border-bottom:1px solid #293c54; padding:12px; color:var(--text); }
+    .conv-item:hover { background:#1e3a57; }
+    .conv-item.active { background:#254b73; border-left:3px solid #9bc8ff; padding-left:9px; }
+    .conv-item-title { font-size:13px; font-weight:600; }
+    .conv-item-meta { color:#bacce2; }
+    .conv-item-date { color:#b5c9e1; }
+    .conv-msgs-col { background:#101f31; }
+    .conv-msgs-header { padding:12px 16px; background:#172b43; max-height:42%; overflow-y:auto; }
+    .conv-msgs-header > div { width:100%; min-width:0; }
+    .conv-header-title { font-weight:600; }
+    .conv-header-sub { font-size:11px; color:#a9bed7; line-height:1.6; }
+    .conv-management { margin-top:6px; }
+    .conv-msgs-toolbar { flex-wrap:wrap; align-items:end; background:#15283f; padding:10px 14px; }
+    .conv-msgs-toolbar label { display:flex; align-items:center; flex:1 1 250px; gap:10px; }
+    .conv-msgs-toolbar .field { flex:1; width:auto; min-width:120px; }
+    .conv-filter-summary { flex:0 0 auto; color:#c3d5ea; font-size:11px; padding:8px 14px; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
+    .conv-msgs-body { padding:14px 18px; gap:12px; }
+    .msg-bubble { width:min(920px,100%); }
+    .msg-name { font-size:12px; color:#d3e1f1; font-weight:550; }
+    .msg-time { color:#a9bed7; font-size:11px; font-weight:400; }
+    .msg-bubble.other .msg-text { background:#1d334c; border-color:#35516f; border-left-color:#6885a8; }
+    .msg-bubble.own .msg-text { background:#23476e; border-color:#426b95; color:#edf5ff; }
+    .conv-day-divider { align-self:center; color:#c8d9ed; background:#243c56; padding:4px 10px; border-radius:99px; font-size:11px; margin:3px 0; }
+    .conv-msgs-footer { background:#172b43; flex-wrap:wrap; }
+    .pag-btn { min-height:30px; color:#c9daee; }
+    .conv-empty { color:#bbcee5; font-size:13px; }
+    #toast { max-width:min(540px,calc(100vw - 32px)); color:var(--text); overflow-wrap:anywhere; }
+    @media (max-width:1200px) {
+      .conv-search-form { grid-template-columns:minmax(180px,1fr) 140px 140px; }
+      .conv-search-actions { grid-column:1 / -1; }
+      .conv-layout { grid-template-columns:minmax(235px,280px) minmax(0,1fr); }
+      .content { padding:18px; }
+    }
+    @media (max-width:980px) {
+      .topbar { flex-wrap:wrap; padding:10px 14px; min-height:62px; height:auto; }
+      .topbar-brand span { display:none; }
+      .sidebar { width:100%; padding:8px; flex-direction:row; overflow-x:auto; gap:5px; }
+      .sidebar-section { display:none; }
+      .tab-btn { width:auto; white-space:nowrap; flex-shrink:0; }
+      #appScreen { height:auto; min-height:100dvh; overflow:visible; }
+      .content { overflow:visible; }
+      #panel-conversas.active { min-height:0; height:auto; }
+      .conv-layout { flex:none; height:850px; grid-template-columns:minmax(0,1fr); grid-template-rows:230px minmax(0,1fr); }
+      .conv-list-col { max-height:none; }
+      .conv-page-head { align-items:flex-start; }
+      .conv-msgs-toolbar { flex-direction:row; }
+      .user-create { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+      .user-create .btn { justify-self:start; }
+      #listaUsuarios { max-height:65vh; }
+    }
+    @media (max-width:600px) {
+      .topbar-user { display:none; }
+      .content { padding:14px 10px; }
+      .conv-search-form { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+      .search-text-label { grid-column:1 / -1; }
+      .conv-search-actions { flex-wrap:wrap; }
+      .user-create { grid-template-columns:minmax(0,1fr); }
+      #usuariosContagem { margin-left:0; }
+      .msg-name { flex-wrap:wrap; gap:2px; }
+      .conv-msgs-toolbar label { display:grid; }
+      .conv-msgs-toolbar .field { width:100%; }
+      #listaUsuarios .data-table { min-width:660px; }
+      .conv-msgs-footer { gap:4px; }
+      .pag-btn { padding-inline:7px; }
+    }
   </style>
 </head>
 <body>
@@ -219,7 +349,7 @@
 <!-- APP -->
 <div id="appScreen">
   <div class="topbar">
-    <div class="topbar-brand">Chat <span>Admin</span></div>
+    <div class="topbar-brand">Dias de Castro <span>Administração</span></div>
     <a href="/" class="btn-back">← Voltar ao Chat</a>
     <div class="topbar-spacer"></div>
     <span class="topbar-user" id="topbarUser"></span>
@@ -249,11 +379,18 @@
       <!-- USUÁRIOS -->
       <div class="panel active" id="panel-usuarios">
         <div class="panel-title">Usuários</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:520px;margin-bottom:10px;">
-          <input class="field" id="novoNome" placeholder="Nome" />
-          <input class="field" id="novoEmail" placeholder="E-mail" />
+        <p class="panel-description">Gerencie os acessos e mantenha os dados da equipe atualizados.</p>
+        <div class="user-summary" id="usuariosResumo"></div>
+        <div class="admin-card user-create">
+          <label>Nome<input class="field" id="novoNome" placeholder="Nome do colaborador" /></label>
+          <label>E-mail<input class="field" id="novoEmail" type="email" placeholder="E-mail de acesso" /></label>
+          <button class="btn btn-primary" onclick="cadastrarUsuario()">Cadastrar usuário</button>
         </div>
-        <button class="btn btn-primary btn-sm" onclick="cadastrarUsuario()" style="margin-bottom:22px;">Cadastrar usuário</button>
+        <div class="user-tools">
+          <label>Buscar na equipe<input class="field" id="usuarioBusca" placeholder="Nome ou e-mail" oninput="renderUsuarios()" /></label>
+          <label>Status<select class="field" id="usuarioStatus" onchange="renderUsuarios()"><option value="todos">Todos</option><option value="ativos">Ativos</option><option value="inativos">Inativos</option></select></label>
+          <span id="usuariosContagem" role="status"></span>
+        </div>
         <div id="listaUsuarios"><p style="color:var(--muted);">Carregando...</p></div>
       </div>
 
@@ -262,16 +399,22 @@
         <div class="conv-page-head">
           <div>
             <div class="panel-title">Conversas</div>
-            <div class="conv-page-subtitle">Leitura rápida das conversas privadas e grupos, com busca no histórico.</div>
+            <div class="conv-page-subtitle">Pesquise mensagens por texto ou período, em todas as conversas ou em uma conversa específica.</div>
           </div>
-          <div class="conv-count-badge" id="convCountBadge">Carregando conversas</div>
+          <div class="conv-head-actions"><div class="conv-count-badge" id="convCountBadge">Carregando conversas</div><button class="btn btn-secondary btn-sm" onclick="carregarConversas()">Atualizar lista</button></div>
         </div>
+        <form class="conv-search-form admin-card" onsubmit="event.preventDefault(); buscarConversasGlobal()">
+          <label class="search-text-label">Pesquisar mensagens<input class="field" id="convBuscaGlobal" placeholder="Palavra, trecho ou nome de arquivo" /></label>
+          <label>Data inicial<input class="field" type="date" id="convDataInicio" /></label>
+          <label>Data final<input class="field" type="date" id="convDataFim" /></label>
+          <div class="conv-search-actions"><button class="btn btn-primary" type="submit">Buscar em todas</button><button class="btn btn-secondary" type="button" onclick="limparBuscaConversas()">Limpar</button></div>
+          <div class="conv-search-help">Datas no horário de Brasília, incluindo o dia final inteiro. Você também pode pesquisar só por data.</div>
+        </form>
         <div class="conv-layout">
           <div class="conv-list-col">
             <div class="conv-list-tools">
-              <input class="field" id="convFiltro" placeholder="Buscar conversa..." oninput="filtrarConversas()" />
-              <div style="display:flex;gap:6px;margin-top:8px;"><input class="field" id="convBuscaGlobal" placeholder="Buscar em todas as mensagens..." onkeydown="if(event.key==='Enter') buscarConversasGlobal()" /><button class="btn btn-primary btn-sm" onclick="buscarConversasGlobal()">Buscar</button></div>
-              <div id="convBuscaGlobalResultados" style="margin-top:8px;"></div>
+              <label>Localizar conversa<input class="field" id="convFiltro" placeholder="Pessoa, grupo ou etiqueta" oninput="filtrarConversas()" /></label>
+              <details class="conv-extra-filters"><summary>Filtros da lista</summary>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
                 <select class="field" id="convTipoFiltro" onchange="filtrarConversas()">
                   <option value="todos">Todos os tipos</option>
@@ -294,21 +437,24 @@
                 <option value="sem_status">Sem status</option>
               </select>
               <select class="field" id="convPeriodoFiltro" onchange="filtrarConversas()" style="margin-top:8px;">
-                <option value="todos">Qualquer período</option>
+                <option value="todos">Última atividade: qualquer data</option>
                 <option value="1">Ativas hoje</option>
                 <option value="7">Últimos 7 dias</option>
                 <option value="30">Últimos 30 dias</option>
                 <option value="90">Últimos 90 dias</option>
               </select>
+              </details>
             </div>
+            <div id="convBuscaGlobalResultados" aria-live="polite"></div>
             <div class="conv-list-items" id="convLista"><p style="padding:14px;font-size:13px;color:var(--muted);">Carregando...</p></div>
           </div>
           <div class="conv-msgs-col">
             <div class="conv-msgs-header" id="convHeader"><span style="color:var(--muted);">Selecione uma conversa</span></div>
             <div class="conv-msgs-toolbar">
-              <input class="field" id="convBusca" placeholder="Buscar texto dentro desta conversa..." oninput="debounceBuscaConv()" />
-              <span id="convTotal" class="conv-count-badge"></span>
+              <label>Busca nesta conversa<input class="field" id="convBusca" placeholder="Texto ou arquivo; Enter para buscar" oninput="debounceBuscaConv()" onkeydown="if(event.key==='Enter'){event.preventDefault();aplicarBuscaConversa()}" /></label>
+              <button class="btn btn-secondary btn-sm" onclick="aplicarBuscaConversa()" title="Usar também as datas selecionadas acima">Aplicar texto e datas</button>
             </div>
+            <div class="conv-filter-summary" id="convTotal" role="status">Selecione uma conversa para aplicar os filtros.</div>
             <div class="conv-msgs-body" id="convMsgs"><div class="conv-empty">Selecione uma conversa na lista para ler o histórico.</div></div>
             <div class="conv-msgs-footer" id="convPag"></div>
           </div>
@@ -477,6 +623,7 @@ function handleConversationWheel(event) {
   if (!panel?.classList.contains('active')) return;
 
   const target = event.target;
+  if (target.closest?.('input, textarea, select, .conv-list-tools, #convBuscaGlobalResultados, .conv-msgs-toolbar, .conv-msgs-header')) return;
   const listCol = target.closest?.('.conv-list-col');
   const msgsCol = target.closest?.('.conv-msgs-col');
   const scroller = listCol
@@ -578,7 +725,10 @@ function gradient(n) {
   let h = 0; for (const c of String(n)) h = (h * 31 + c.charCodeAt(0)) % GRADS.length;
   return `linear-gradient(135deg, ${GRADS[h]})`;
 }
-function fmtDate(s) { return s ? new Date(s).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', year:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—'; }
+const ADMIN_TIMEZONE = 'America/Sao_Paulo';
+function fmtDate(s) { return s ? new Date(s).toLocaleString('pt-BR', { timeZone:ADMIN_TIMEZONE, day:'2-digit', month:'2-digit', year:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—'; }
+function fmtDay(s) { return s ? new Date(s).toLocaleDateString('pt-BR', { timeZone:ADMIN_TIMEZONE }) : 'sem data'; }
+function normalizarBusca(texto) { return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
 
 // ── USUÁRIOS ───────────────────────────────────────────────────────────────
 let _usuarios = [];
@@ -595,10 +745,16 @@ async function carregarUsuarios() {
 }
 function renderUsuarios() {
   const el = document.getElementById('listaUsuarios');
-  if (!_usuarios.length) { el.innerHTML = '<p style="color:var(--muted);">Nenhum usuário.</p>'; return; }
+  const q = normalizarBusca(document.getElementById('usuarioBusca').value);
+  const status = document.getElementById('usuarioStatus').value;
+  const visiveis = _usuarios.filter(u => normalizarBusca(`${u.nome} ${u.email}`).includes(q) && (status === 'todos' || (status === 'ativos' ? u.ativo : !u.ativo)));
+  const admins = _usuarios.filter(u=>u.admin).length;
+  document.getElementById('usuariosResumo').innerHTML = `<span><strong>${_usuarios.length}</strong> cadastrados</span><span><strong>${_usuarios.filter(u=>u.ativo).length}</strong> ativos</span><span><strong>${admins}</strong> ${admins === 1 ? 'administrador' : 'administradores'}</span>`;
+  document.getElementById('usuariosContagem').textContent = `${visiveis.length} de ${_usuarios.length} usuários`;
+  if (!visiveis.length) { el.innerHTML = '<div class="conv-empty">Nenhum usuário corresponde aos filtros.</div>'; return; }
   el.innerHTML = `<table class="data-table">
     <thead><tr><th>Nome</th><th>E-mail</th><th>Admin</th><th>Status</th><th>Ação</th></tr></thead>
-    <tbody>${_usuarios.map(u=>`<tr>
+    <tbody>${visiveis.map(u=>`<tr>
       <td><span>${esc(u.nome)}</span> <button class="btn btn-secondary btn-sm" type="button" title="Editar nome" aria-label="Editar nome de ${esc(u.nome)}" onclick="editarNomeUsuario(${u.id})">✎</button></td>
       <td style="color:var(--muted);">${esc(u.email)}</td>
       <td>${u.admin ? '<span class="badge badge-amber">Sim</span>' : '<span class="badge badge-grey">Não</span>'}</td>
@@ -654,7 +810,44 @@ async function toggleUsuario(id, ativo) {
 }
 
 // ── CONVERSAS ──────────────────────────────────────────────────────────────
-const _conv = { lista: [], filtrada: [], sel: null, pagina: 1, porPag: 100, total: 0, busca: '', buscaResultados: [] };
+const _conv = { lista: [], filtrada: [], sel: null, pagina: 1, porPag: 60, total: 0, busca: '', inicio: '', fim: '', buscaResultados: [], globalBusca: null, requestId: 0, globalRequestId: 0 };
+
+function lerDatasBusca() {
+  const inicio = document.getElementById('convDataInicio').value;
+  const fim = document.getElementById('convDataFim').value;
+  if (inicio && fim && inicio > fim) { toast('A data inicial deve ser anterior ou igual à final.', 'aviso'); return null; }
+  return { inicio, fim };
+}
+
+function parametrosMensagens(pagina = _conv.pagina, porPagina = _conv.porPag) {
+  return new URLSearchParams({ pagina, por_pagina: porPagina, busca: _conv.busca, data_inicio: _conv.inicio, data_fim: _conv.fim }).toString();
+}
+
+function rotuloPeriodo(inicio, fim) {
+  const formatar = value => value.split('-').reverse().join('/');
+  if (inicio && fim) return `${formatar(inicio)} a ${formatar(fim)}`;
+  return inicio ? `desde ${formatar(inicio)}` : fim ? `até ${formatar(fim)}` : 'todo o período';
+}
+
+function limparBuscaConversas() {
+  clearTimeout(_convBuscaTimer);
+  _conv.globalRequestId++;
+  for (const id of ['convBuscaGlobal','convDataInicio','convDataFim','convBusca']) document.getElementById(id).value = '';
+  document.getElementById('convBuscaGlobalResultados').innerHTML = '';
+  _conv.buscaResultados = []; _conv.globalBusca = null;
+  _conv.busca = ''; _conv.inicio = ''; _conv.fim = ''; _conv.pagina = 1;
+  if (_conv.sel) carregarMsgsConv();
+}
+
+function aplicarBuscaConversa() {
+  clearTimeout(_convBuscaTimer);
+  if (!_conv.sel) { toast('Selecione uma conversa na lista.', 'aviso'); return; }
+  const datas = lerDatasBusca();
+  if (!datas) return;
+  _conv.busca = document.getElementById('convBusca').value.trim().slice(0, 200);
+  _conv.inicio = datas.inicio; _conv.fim = datas.fim; _conv.pagina = 1;
+  carregarMsgsConv();
+}
 
 function registrarEventoAdmin(acao, detalhe) {
   return apiFetch('/api/admin/auditoria/evento', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao, detalhe }) }).catch(() => null);
@@ -662,16 +855,27 @@ function registrarEventoAdmin(acao, detalhe) {
 
 async function buscarConversasGlobal() {
   const input = document.getElementById('convBuscaGlobal');
-  const q = String(input?.value || '').trim();
-  if (q.length < 2) { toast('Digite ao menos 2 caracteres para buscar.', 'aviso'); return; }
+  const q = String(input?.value || '').trim().slice(0, 100);
+  const datas = lerDatasBusca();
+  if (!datas) return;
+  if ((q && q.length < 2) || (!q && !datas.inicio && !datas.fim)) { toast('Digite ao menos 2 caracteres ou selecione um período.', 'aviso'); return; }
+  const requestId = ++_conv.globalRequestId;
+  _conv.buscaResultados = [];
   const box = document.getElementById('convBuscaGlobalResultados');
   box.innerHTML = '<div style="font-size:11px;color:var(--muted);padding:6px 0;">Buscando...</div>';
-  const r = await apiFetch(`/api/admin/busca-conversas?q=${encodeURIComponent(q)}`);
+  try {
+  const params = new URLSearchParams({ q, data_inicio: datas.inicio, data_fim: datas.fim });
+  const r = await apiFetch(`/api/admin/busca-conversas?${params}`);
   const d = await r.json();
-  if (!r.ok) { box.innerHTML = `<div style="font-size:11px;color:var(--danger);padding:6px 0;">${esc(d.erro || 'Erro na busca')}</div>`; return; }
+  if (requestId !== _conv.globalRequestId) return;
+  if (!r.ok) throw new Error(d.erro || 'Erro na busca');
   _conv.buscaResultados = d.resultados || [];
-  registrarEventoAdmin('busca_conversas', q);
-  box.innerHTML = _conv.buscaResultados.length ? `<div style="font-size:11px;color:var(--muted);margin-bottom:4px;">${_conv.buscaResultados.length} conversa(s) encontrada(s)</div>` + _conv.buscaResultados.map((item, i) => `<button type="button" onclick="abrirResultadoBusca(${i})" style="display:block;width:100%;text-align:left;background:rgba(37,99,235,.10);border:1px solid rgba(96,165,250,.18);border-radius:7px;color:var(--text);padding:7px;margin-top:5px;cursor:pointer;"><strong style="font-size:11px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(item.titulo)}</strong><span style="font-size:10px;color:var(--muted);">${item.ocorrencias} ocorrência(s) · ${esc(item.amostras?.[0]?.trecho || '')}</span></button>`).join('') : '<div style="font-size:11px;color:var(--muted);padding:6px 0;">Nenhuma ocorrência encontrada.</div>';
+  _conv.globalBusca = { busca: q, ...datas };
+  registrarEventoAdmin('busca_conversas', `${q || '(por data)'} · ${rotuloPeriodo(datas.inicio, datas.fim)}`);
+  box.innerHTML = `<div class="global-result-heading">${d.total || 0} conversa(s) · ${esc(rotuloPeriodo(datas.inicio, datas.fim))}${d.total > 50 ? ' · exibindo as primeiras 50' : ''}</div>` + (_conv.buscaResultados.length ? _conv.buscaResultados.map((item, i) => `<button class="global-result" type="button" onclick="abrirResultadoBusca(${i})"><strong>${esc(item.titulo)}</strong><span>${item.ocorrencias} ocorrência(s) · ${esc(fmtDay(item.amostras?.[0]?.data))}</span><small>${esc(item.amostras?.[0]?.trecho || '')}</small></button>`).join('') : '<div class="global-result-heading">Nenhuma mensagem encontrada. Tente outro texto ou período.</div>');
+  } catch (err) {
+    if (requestId === _conv.globalRequestId) box.innerHTML = `<div class="global-result-heading" role="alert">${esc(err.message || 'Não foi possível buscar. Tente novamente.')}</div>`;
+  }
 }
 
 function abrirResultadoBusca(index) {
@@ -685,7 +889,7 @@ function abrirResultadoBusca(index) {
   document.getElementById('convStatusFiltro').value = 'todos';
   document.getElementById('convPeriodoFiltro').value = 'todos';
   renderConvLista();
-  selecionarConv(_conv.filtrada.indexOf(item));
+  selecionarConv(_conv.filtrada.indexOf(item), _conv.globalBusca);
 }
 
 async function carregarConversas() {
@@ -698,23 +902,21 @@ async function carregarConversas() {
       ...privados.map(p => ({ ...p, _label: `${p.usuario1_nome} <-> ${p.usuario2_nome}` })),
       ...grupos.map(g => ({ ...g, _label: g.nome }))
     ];
-    _conv.filtrada = _conv.lista;
-    atualizarResumoConversas();
-    renderConvLista();
+    filtrarConversas();
   } catch {
     el.innerHTML = '<div class="conv-empty">Erro ao carregar conversas.</div>';
   }
 }
 
 function filtrarConversas() {
-  const q = document.getElementById('convFiltro').value.toLowerCase();
+  const q = normalizarBusca(document.getElementById('convFiltro').value);
   const tipo = document.getElementById('convTipoFiltro').value;
   const ordenacao = document.getElementById('convOrdenacao').value;
   const periodo = document.getElementById('convPeriodoFiltro').value;
   const status = document.getElementById('convStatusFiltro').value;
   const cutoff = periodo === 'todos' ? 0 : Date.now() - Number(periodo) * 24 * 60 * 60 * 1000;
   _conv.filtrada = _conv.lista
-    .filter(c => c._label.toLowerCase().includes(q) && (tipo === 'todos' || (tipo === 'favoritos' ? c.favorito : c.tipo === tipo)) && (status === 'todos' || (status === 'sem_status' ? !c.status : c.status === status)) && (!cutoff || new Date(c.ultima_em || 0).getTime() >= cutoff))
+    .filter(c => normalizarBusca(`${c._label} ${(c.etiquetas || []).join(' ')}`).includes(q) && (tipo === 'todos' || (tipo === 'favoritos' ? c.favorito : c.tipo === tipo)) && (status === 'todos' || (status === 'sem_status' ? !c.status : c.status === status)) && (!cutoff || new Date(c.ultima_em || 0).getTime() >= cutoff))
     .sort((a, b) => {
       if (ordenacao === 'mensagens') return Number(b.total || 0) - Number(a.total || 0);
       const aData = new Date(a.ultima_em || 0).getTime();
@@ -747,12 +949,12 @@ function renderConvLista() {
       (c.tipo === 'grupo' && _conv.sel.grupoId === c.grupo_id)
     );
     const total = Number(c.total || 0);
-    const data = c.ultima_em ? new Date(c.ultima_em).toLocaleDateString('pt-BR') : 'sem data';
+    const data = fmtDay(c.ultima_em);
     const tipoLabel = c.tipo === 'privado' ? 'privado' : 'grupo';
     const apagadas = Number(c.apagadas || 0);
     const preview = String(c.ultima_preview || '').trim();
     const statusLabel = { pendente: 'pendente', aguardando: 'aguardando', urgente: 'urgente', resolvido: 'resolvido' }[c.status];
-    return `<div class="conv-item ${ativo ? 'active' : ''}" onclick="selecionarConv(${i})" title="${esc(c._label)}">
+    return `<button type="button" class="conv-item ${ativo ? 'active' : ''}" onclick="selecionarConv(${i})" title="${esc(c._label)}" aria-pressed="${Boolean(ativo)}">
       <div class="conv-item-title">${c.favorito ? '★ ' : ''}${esc(c._label)}</div>
       ${preview ? `<div style="font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px;">${esc(preview)}</div>` : ''}
       <div class="conv-item-meta">
@@ -763,16 +965,22 @@ function renderConvLista() {
         ${statusLabel ? `<span class="badge ${c.status === 'urgente' ? 'badge-red' : c.status === 'resolvido' ? 'badge-green' : 'badge-amber'}">${statusLabel}</span>` : ''}
         <span class="conv-item-date">${data}</span>
       </div>
-    </div>`;
+    </button>`;
   }).join('');
 }
 
-async function selecionarConv(i) {
+async function selecionarConv(i, filtros = null) {
   const c = _conv.filtrada[i];
   if (!c) return;
+  clearTimeout(_convBuscaTimer);
+  const datas = filtros || lerDatasBusca();
+  if (!datas) return;
   _conv.pagina = 1;
-  _conv.busca = '';
-  document.getElementById('convBusca').value = '';
+  _conv.busca = filtros?.busca || '';
+  _conv.inicio = datas.inicio; _conv.fim = datas.fim;
+  document.getElementById('convBusca').value = _conv.busca;
+  document.getElementById('convDataInicio').value = _conv.inicio;
+  document.getElementById('convDataFim').value = _conv.fim;
   _conv.sel = c.tipo === 'privado'
     ? { tipo: 'privado', uid1: c.usuario1_id, uid2: c.usuario2_id, titulo: c._label, totalResumo: c.total, primeiraEm: c.primeira_em, apagadas: c.apagadas, ultimaEm: c.ultima_em, chave: c.chave, favorito: c.favorito, etiquetas: c.etiquetas || [], status: c.status || '' }
     : { tipo: 'grupo', grupoId: c.grupo_id, titulo: c.nome, totalResumo: c.total, primeiraEm: c.primeira_em, apagadas: c.apagadas, ultimaEm: c.ultima_em, chave: c.chave, favorito: c.favorito, etiquetas: c.etiquetas || [], status: c.status || '' };
@@ -784,14 +992,17 @@ async function selecionarConv(i) {
 async function carregarMsgsConv() {
   const s = _conv.sel;
   if (!s) return;
+  const requestId = ++_conv.requestId;
   document.getElementById('convMsgs').innerHTML = '<div class="conv-empty">Carregando mensagens...</div>';
-  const busca = encodeURIComponent(_conv.busca);
   const url = s.tipo === 'privado'
-    ? `/api/admin/conversas/privadas/${s.uid1}/${s.uid2}?pagina=${_conv.pagina}&por_pagina=${_conv.porPag}&busca=${busca}`
-    : `/api/admin/conversas/grupo/${s.grupoId}?pagina=${_conv.pagina}&por_pagina=${_conv.porPag}&busca=${busca}`;
+    ? `/api/admin/conversas/privadas/${s.uid1}/${s.uid2}?${parametrosMensagens()}`
+    : `/api/admin/conversas/grupo/${s.grupoId}?${parametrosMensagens()}`;
   try {
     const r = await apiFetch(url);
-    const { mensagens, total } = await r.json();
+    const data = await r.json();
+    if (requestId !== _conv.requestId) return;
+    if (!r.ok) throw new Error(data.erro || 'Não foi possível carregar as mensagens.');
+    const { mensagens, total } = data;
     _conv.total = Number(total || 0);
     const tipoLabel = s.tipo === 'privado' ? 'privado' : 'grupo';
     document.getElementById('convHeader').innerHTML = `<div>
@@ -799,25 +1010,31 @@ async function carregarMsgsConv() {
         <span class="badge ${s.tipo === 'privado' ? 'badge-blue' : 'badge-purple'}">${tipoLabel}</span>
         <span class="conv-header-title-text">${esc(s.titulo)}</span>
       </div>
-      <div class="conv-header-sub">${_conv.total} mensagens${s.apagadas ? ` · ${s.apagadas} apagadas` : ''}${s.status ? ` · status: ${s.status}` : ''} · primeira: ${s.primeiraEm ? new Date(s.primeiraEm).toLocaleDateString('pt-BR') : 'sem registro'} · última: ${s.ultimaEm ? new Date(s.ultimaEm).toLocaleString('pt-BR') : 'sem registro'} · página ${_conv.pagina}</div>
+      <div class="conv-header-sub">${s.totalResumo} mensagens no histórico${s.apagadas ? ` · ${s.apagadas} apagadas` : ''} · última atividade: ${fmtDate(s.ultimaEm)}</div>
+      <details class="conv-management"><summary>Favoritos, etiquetas e exportação</summary>
       <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;">
         <button class="btn btn-secondary btn-sm" onclick="alternarFavoritoConv()">${s.favorito ? '★ Favorita' : '☆ Favoritar'}</button>
         <input class="field" id="convEtiquetas" value="${esc((s.etiquetas || []).join(', '))}" placeholder="Etiquetas separadas por vírgula" style="width:260px;padding:6px 9px;" />
         <button class="btn btn-secondary btn-sm" onclick="salvarEtiquetasConv()">Salvar etiquetas</button>
-        <button class="btn btn-primary btn-sm" onclick="exportarConvCSV()">Exportar CSV</button>
+        <button class="btn btn-primary btn-sm" onclick="exportarConvCSV()">Exportar resultados CSV</button>
         <button class="btn btn-secondary btn-sm" onclick="carregarResumoConv()">Ver resumo</button>
       </div>
       <div id="convResumo" style="margin-top:10px;"></div>
+      </details>
     </div>`;
-    document.getElementById('convTotal').textContent = `${_conv.total} mensagem${_conv.total !== 1 ? 's' : ''}`;
+    document.getElementById('convTotal').textContent = `${_conv.total} ${_conv.total === 1 ? 'mensagem encontrada' : 'mensagens encontradas'} · ${rotuloPeriodo(_conv.inicio, _conv.fim)}${_conv.busca ? ` · texto: “${_conv.busca}”` : ''} · horário de Brasília`;
     const body = document.getElementById('convMsgs');
+    let lastDay = '';
     body.innerHTML = mensagens.length
-      ? mensagens.map(m => renderMsgBubble(m, s.tipo === 'privado' ? s.uid1 : null)).join('')
-      : '<div class="conv-empty">Nenhuma mensagem encontrada nesta pagina.</div>';
+      ? mensagens.map(m => { const day = fmtDay(m.criado_em); const divider = day !== lastDay ? `<div class="conv-day-divider">${esc(day)}</div>` : ''; lastDay = day; return divider + renderMsgBubble(m, s.tipo === 'privado' ? s.uid1 : null); }).join('')
+      : '<div class="conv-empty">Nenhuma mensagem neste período ou com esse texto. Ajuste os filtros ou use Limpar.</div>';
+    body.scrollTop = 0;
     renderPagConv();
-    carregarResumoConv();
-  } catch {
-    document.getElementById('convMsgs').innerHTML = '<div class="conv-empty" style="color:var(--danger);">Erro ao carregar mensagens.</div>';
+  } catch (err) {
+    if (requestId !== _conv.requestId) return;
+    document.getElementById('convTotal').textContent = 'Não foi possível concluir a consulta.';
+    document.getElementById('convPag').innerHTML = '';
+    document.getElementById('convMsgs').innerHTML = `<div class="conv-empty" role="alert">${esc(err.message || 'Erro ao carregar mensagens.')}</div>`;
   }
 }
 
@@ -828,9 +1045,10 @@ async function carregarResumoConv() {
   const url = s.tipo === 'privado' ? `/api/admin/conversas/resumo/privadas/${s.uid1}/${s.uid2}` : `/api/admin/conversas/resumo/grupo/${s.grupoId}`;
   const r = await apiFetch(url); if (!r.ok) { box.innerHTML = ''; return; }
   const d = await r.json();
+  if (_conv.sel !== s || document.getElementById('convResumo') !== box) return;
   const pessoas = (d.participantes || []).map((p) => `${esc(p.nome)}: ${p.total}`).join(' · ');
   const termos = (d.top_termos || []).map((t) => `<span class="badge badge-grey">${esc(t.termo)} ${t.total}</span>`).join(' ');
-  box.innerHTML = `<div style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:rgba(30,41,59,.45);font-size:11px;color:var(--muted);"><strong style="color:var(--text);">Resumo automático</strong> · ${d.total} mensagens · ${d.periodo_dias || 0} dia(s) · ${d.apagadas || 0} apagada(s)<br><span>${pessoas || 'Sem participantes'}</span>${termos ? `<div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;">Termos: ${termos}</div>` : ''}</div>`;
+  box.innerHTML = `<div style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:rgba(30,41,59,.45);font-size:11px;color:var(--muted);"><strong style="color:var(--text);">Resumo do histórico completo (sem filtros)</strong> · ${d.total} mensagens · ${d.periodo_dias || 0} dia(s) · ${d.apagadas || 0} apagada(s)<br><span>${pessoas || 'Sem participantes'}</span>${termos ? `<div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;">Termos: ${termos}</div>` : ''}</div>`;
 }
 
 async function salvarMetaConv({ favorito = _conv.sel?.favorito, etiquetas = _conv.sel?.etiquetas || [] } = {}) {
@@ -869,21 +1087,24 @@ async function salvarEtiquetasConv() {
 async function exportarConvCSV() {
   const s = _conv.sel;
   if (!s) return;
-  await apiFetch('/api/admin/conversas/exportar', {
+  if (_conv.total > 10000) { toast('Refine o período para exportar até 10.000 mensagens por vez.', 'aviso'); return; }
+  const params = parametrosMensagens(1, 10000);
+  const registro = await apiFetch('/api/admin/conversas/exportar', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ tipo: s.tipo, uid1: s.uid1, uid2: s.uid2, grupoId: s.grupoId })
   });
+  if (!registro.ok) { toast('Não foi possível registrar a exportação. Tente novamente.', 'erro'); return; }
   const url = s.tipo === 'privado'
-    ? `/api/admin/conversas/privadas/${s.uid1}/${s.uid2}?pagina=1&por_pagina=10000`
-    : `/api/admin/conversas/grupo/${s.grupoId}?pagina=1&por_pagina=10000`;
+    ? `/api/admin/conversas/privadas/${s.uid1}/${s.uid2}?${params}`
+    : `/api/admin/conversas/grupo/${s.grupoId}?${params}`;
   const r = await apiFetch(url);
   if (!r.ok) { toast('Não foi possível exportar a conversa.', 'erro'); return; }
   const data = await r.json();
   const escCsv = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
   const rows = [['Data', 'Usuário', 'Tipo', 'Mensagem', 'Arquivo']];
   (data.mensagens || []).slice().reverse().forEach(m => rows.push([
-    m.criado_em ? new Date(m.criado_em).toLocaleString('pt-BR') : '',
+    m.criado_em ? fmtDate(m.criado_em) : '',
     m.usuario_nome || '', m.tipo || '', m.conteudo || '', m.arquivo_nome_original || ''
   ]));
   const blob = new Blob(['\ufeff' + rows.map(row => row.map(escCsv).join(';')).join('\n')], { type: 'text/csv;charset=utf-8' });
@@ -926,7 +1147,7 @@ function renderMsgBubble(m, refUid) {
 function renderPagConv() {
   const el = document.getElementById('convPag');
   const tot = Math.ceil(_conv.total / _conv.porPag);
-  if (tot <= 1) { el.innerHTML = ''; return; }
+  if (tot <= 1) { el.textContent = _conv.total ? `${_conv.total} ${_conv.total === 1 ? 'mensagem' : 'mensagens'} · página 1 de 1` : ''; return; }
   const p = _conv.pagina;
   el.innerHTML = `<button class="pag-btn" onclick="irPagConv(1)" ${p === 1 ? 'disabled' : ''}>Primeira</button>
     <button class="pag-btn" onclick="irPagConv(${p - 1})" ${p === 1 ? 'disabled' : ''}>Anterior</button>
@@ -945,9 +1166,7 @@ let _convBuscaTimer;
 function debounceBuscaConv() {
   clearTimeout(_convBuscaTimer);
   _convBuscaTimer = setTimeout(() => {
-    _conv.busca = document.getElementById('convBusca').value;
-    _conv.pagina = 1;
-    carregarMsgsConv();
+    if (_conv.sel) aplicarBuscaConversa();
   }, 350);
 }
 // ── GRUPOS ─────────────────────────────────────────────────────────────────
