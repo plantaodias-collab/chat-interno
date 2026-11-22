@@ -4190,10 +4190,10 @@ const DASHBOARD_EMPTY_ICONS = {
   chat: '<svg class="dashboard-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-4.7 7.6 8.5 8.5 0 0 1-9.8-1.6L3 21l1.6-4.7A8.38 8.38 0 0 1 3 11.5a8.5 8.5 0 0 1 8-8.48V3h.5a8.5 8.5 0 0 1 8.5 8.5Z"/></svg>'
 };
 
-function getDashboardListHtml(title, subtitle, items, emptyText, emptyIcon = 'check') {
+function getDashboardListHtml(title, subtitle, items, emptyText, emptyIcon = 'check', panelClass = '') {
   const iconSvg = DASHBOARD_EMPTY_ICONS[emptyIcon] || DASHBOARD_EMPTY_ICONS.check;
   return `
-    <section class="dashboard-panel">
+    <section class="dashboard-panel ${panelClass}">
       <div class="dashboard-panel-title">${title}<span>${subtitle}</span></div>
       <div class="dashboard-list">
         ${items.length ? items.map(getDashboardChatCard).join('') : `<div class="dashboard-empty">${iconSvg}<span>${emptyText}</span></div>`}
@@ -4205,7 +4205,7 @@ function getDashboardListHtml(title, subtitle, items, emptyText, emptyIcon = 'ch
 // Faixa simples de situação para a central compacta.
 function getDashboardQuietBannerHtml() {
   return `
-    <div class="dashboard-quiet-banner">
+    <div class="dashboard-quiet-banner" role="status">
       ${DASHBOARD_EMPTY_ICONS.check}
       <span>Tudo em dia.</span>
     </div>
@@ -4365,7 +4365,7 @@ function getWelcomeStateHtml() {
     : (nomeUsuario.split(/\s+/)[0] || emailUsuario.split('@')[0] || 'equipe');
   const firstName = firstNameRaw.replace(/^[^a-z0-9]+|[^a-z0-9]+$/gi, '') || 'equipe';
   const unreadItems = getDashboardChatItems('unread', 4);
-  const recentItems = getDashboardChatItems('all', 4);
+  const recentItems = getDashboardChatItems('all', 6);
   const attentionItems = [...getDashboardChatItems('urgent', 4), ...getDashboardChatItems('pending', 4)]
     .filter((item, index, items) => items.findIndex((candidate) => candidate.tipo === item.tipo && Number(candidate.id) === Number(item.id)) === index)
     .slice(0, 4);
@@ -4373,6 +4373,7 @@ function getWelcomeStateHtml() {
     .filter((item, index, items) => items.findIndex((candidate) => candidate.tipo === item.tipo && Number(candidate.id) === Number(item.id)) === index)
     .slice(0, 4);
   const iaEmBreve = !ASSISTENTE_JURIDICO_ATIVO;
+  const tudoEmDia = attentionItems.length === 0 && priorityItems.length === 0;
   return `
     <div class="empty-state welcome-state dashboard-home">
       <div class="dashboard-split">
@@ -4393,21 +4394,22 @@ function getWelcomeStateHtml() {
             ${getDashboardStatCard('online agora', totalOnline, 'online', totalOnline > 0 ? 'is-active' : 'is-zero')}
             ${getDashboardStatCard('grupos', totalGrupos, 'grupos', '')}
           </div>
-          <div class="dashboard-grid dashboard-work-grid">
-            ${getDashboardListHtml('Recentes', 'continuar atendimento', recentItems, 'As conversas recentes aparecerão aqui.', 'chat')}
-            <div class="dashboard-secondary">
-            ${getDashboardListHtml('Para sua atenção', attentionItems.length ? 'prioridades e pendências' : 'nenhuma pendência', attentionItems, 'Nenhuma pendência no momento.')}
-            ${getDashboardListHtml('Não lidas e prioridades', priorityItems.length ? 'prioridades marcadas' : 'responder primeiro', priorityItems.length ? priorityItems : unreadItems, 'Tudo em dia por aqui.')}
-            </div>
+          ${tudoEmDia ? getDashboardQuietBannerHtml() : ''}
+          <div class="dashboard-grid dashboard-work-grid ${tudoEmDia ? 'is-clear' : ''}">
+            ${getDashboardListHtml('Recentes', 'continuar atendimento', recentItems, 'As conversas recentes aparecerão aqui.', 'chat', 'dashboard-recent-panel')}
+            ${!tudoEmDia ? `<div class="dashboard-secondary">
+              ${getDashboardListHtml('Para sua atenção', attentionItems.length ? 'prioridades e pendências' : 'nenhuma pendência', attentionItems, 'Nenhuma pendência no momento.')}
+              ${getDashboardListHtml('Não lidas e prioridades', priorityItems.length ? 'prioridades marcadas' : 'responder primeiro', priorityItems, 'Tudo em dia por aqui.')}
+            </div>` : ''}
           </div>
         </section>
-        <aside class="dashboard-assistant-contact ${iaEmBreve ? 'is-coming-soon' : ''}" aria-label="IA Cartório Dias de Castro">
+        <aside class="dashboard-assistant-contact compact ${iaEmBreve ? 'is-coming-soon' : ''}" aria-label="IA Cartório Dias de Castro">
           <button type="button" onclick="abrirAssistenteJuridico()" ${iaEmBreve ? 'disabled' : ''}>
-            <span class="dashboard-assistant-contact-avatar">✦<i></i></span>
-            <span class="dashboard-assistant-contact-copy"><span class="dashboard-assistant-badge ${iaEmBreve ? 'coming-soon' : ''}">${iaEmBreve ? 'EM BREVE' : rotuloVersaoIaCartorio()}</span><strong>IA Cartório Dias de Castro</strong><small>${iaEmBreve ? 'Em preparação para a equipe.' : 'Conversa privada para dúvidas e tarefas de trabalho.'}</small></span>
-            <span class="dashboard-assistant-contact-open">Abrir conversa →</span>
+            <span class="dashboard-assistant-contact-avatar" aria-hidden="true">✦</span>
+            <span class="dashboard-assistant-contact-copy"><strong>${iaEmBreve ? 'IA em preparação' : 'Assistente de trabalho'}</strong></span>
+            <span class="dashboard-assistant-contact-open">${iaEmBreve ? 'Em breve' : 'Abrir IA'}</span>
           </button>
-          <p>Respostas geradas por IA devem ser revisadas antes de serem utilizadas.</p>
+          <p>Revise as respostas da IA antes de utilizá-las.</p>
         </aside>
       </div>
     </div>
