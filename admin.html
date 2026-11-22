@@ -277,14 +277,41 @@
     .conv-msgs-toolbar label { display:flex; align-items:center; flex:1 1 250px; gap:10px; }
     .conv-msgs-toolbar .field { flex:1; width:auto; min-width:120px; }
     .conv-filter-summary { flex:0 0 auto; color:#c3d5ea; font-size:11px; padding:8px 14px; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
-    .conv-msgs-body { padding:14px 18px; gap:12px; }
-    .msg-bubble { width:min(920px,100%); }
-    .msg-name { font-size:12px; color:#d3e1f1; font-weight:550; }
+    .conv-msgs-body { padding:16px 24px 24px; gap:3px; }
+    .msg-bubble { width:fit-content; max-width:min(760px,88%); grid-template-columns:30px minmax(0,1fr); gap:8px; align-self:flex-start; flex:0 0 auto; margin-top:10px; }
+    .msg-bubble.other { align-self:flex-start; }
+    .msg-bubble.own { align-self:flex-end; grid-template-columns:minmax(0,1fr) 30px; }
+    .msg-bubble.own .msg-av { grid-column:2; grid-row:1; }
+    .msg-bubble.own .msg-body { grid-column:1; grid-row:1; }
+    .msg-av { width:30px; height:30px; border-radius:9px; }
+    .msg-bubble.continuation { margin-top:0; }
+    .msg-bubble.continuation .msg-av { visibility:hidden; }
+    .msg-name { display:block; font-size:12px; color:#d3e1f1; font-weight:600; padding:0 2px; }
+    .msg-bubble.own .msg-name { text-align:right; }
+    .msg-text { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:6px 12px; padding:8px 11px; white-space:normal; border-radius:12px; font-size:14px; line-height:1.5; }
+    .msg-content { white-space:pre-wrap; overflow-wrap:anywhere; min-width:0; }
     .msg-time { color:#a9bed7; font-size:11px; font-weight:400; }
-    .msg-bubble.other .msg-text { background:#1d334c; border-color:#35516f; border-left-color:#6885a8; }
-    .msg-bubble.own .msg-text { background:#23476e; border-color:#426b95; color:#edf5ff; }
-    .conv-day-divider { align-self:center; color:#c8d9ed; background:#243c56; padding:4px 10px; border-radius:99px; font-size:11px; margin:3px 0; }
+    .msg-bubble.other .msg-text { background:#1d334c; border:1px solid #35516f; border-top-left-radius:4px; }
+    .msg-bubble.own .msg-text { background:#23476e; border:1px solid #426b95; border-top-right-radius:4px; color:#edf5ff; }
+    .msg-bubble.deleted { opacity:1; }
+    .msg-bubble.deleted .msg-text { background:#352333; border:1px dashed #995b72; color:#ffc3cf; }
+    .msg-deletion-note { color:#eab6c5; font-size:11px; line-height:1.5; padding:0 2px; }
+    .conv-day-divider { align-self:stretch; display:flex; align-items:center; gap:14px; color:#c8d9ed; font-size:11px; margin:12px 0 4px; flex:0 0 auto; }
+    .conv-day-divider::before, .conv-day-divider::after { content:''; height:1px; flex:1; background:#293e56; }
+    .conv-day-divider span { background:#243c56; padding:5px 12px; border:1px solid #38536f; border-radius:99px; }
+    .conv-header-title { flex-wrap:wrap; }
+    .conv-participant { border:1px solid #426b95; border-radius:6px; padding:3px 7px; font-size:13px; overflow-wrap:anywhere; }
+    .conv-participant.side-a { background:#23476e; color:#edf5ff; }
+    .conv-participant.side-b { background:#1d334c; border-color:#35516f; }
+    .conv-participant-separator { font-size:14px; color:#9fb5d0; }
+    #convReadingToggle:disabled { opacity:.45; cursor:default; }
+    #convReadingToggle[aria-pressed="true"] { background:#315f91; border-color:#71a5df; }
+    .conv-reading .conv-search-form, .conv-reading .conv-list-col { display:none; }
+    .conv-reading .conv-layout { grid-template-columns:minmax(0,1fr); }
     .conv-msgs-footer { background:#172b43; flex-wrap:wrap; }
+    .conv-page-range { margin-right:auto; font-size:11px; color:#b8cde5; font-variant-numeric:tabular-nums; }
+    .conv-page-jump, .conv-page-jump label { display:flex; align-items:center; gap:6px; margin:0; font-size:12px; color:#c9daee; }
+    .conv-page-jump .field { width:62px; min-width:0; height:30px; padding:4px 6px; font-variant-numeric:tabular-nums; }
     .pag-btn { min-height:30px; color:#c9daee; }
     .conv-empty { color:#bbcee5; font-size:13px; }
     #toast { max-width:min(540px,calc(100vw - 32px)); color:var(--text); overflow-wrap:anywhere; }
@@ -304,6 +331,7 @@
       .content { overflow:visible; }
       #panel-conversas.active { min-height:0; height:auto; }
       .conv-layout { flex:none; height:850px; grid-template-columns:minmax(0,1fr); grid-template-rows:230px minmax(0,1fr); }
+      .conv-reading .conv-layout { grid-template-rows:minmax(0,1fr); height:650px; }
       .conv-list-col { max-height:none; }
       .conv-page-head { align-items:flex-start; }
       .conv-msgs-toolbar { flex-direction:row; }
@@ -324,6 +352,9 @@
       .conv-msgs-toolbar .field { width:100%; }
       #listaUsuarios .data-table { min-width:660px; }
       .conv-msgs-footer { gap:4px; }
+      .conv-page-range { flex-basis:100%; text-align:center; margin:0 0 4px; }
+      .conv-msgs-body { padding:12px 10px 20px; }
+      .msg-bubble { max-width:96%; }
       .pag-btn { padding-inline:7px; }
     }
   </style>
@@ -401,7 +432,7 @@
             <div class="panel-title">Conversas</div>
             <div class="conv-page-subtitle">Pesquise mensagens por texto ou período, em todas as conversas ou em uma conversa específica.</div>
           </div>
-          <div class="conv-head-actions"><div class="conv-count-badge" id="convCountBadge">Carregando conversas</div><button class="btn btn-secondary btn-sm" onclick="carregarConversas()">Atualizar lista</button></div>
+          <div class="conv-head-actions"><div class="conv-count-badge" id="convCountBadge">Carregando conversas</div><button class="btn btn-secondary btn-sm" onclick="carregarConversas()">Atualizar lista</button><button class="btn btn-secondary btn-sm" id="convReadingToggle" type="button" onclick="alternarModoLeitura()" aria-pressed="false" disabled>Modo leitura</button></div>
         </div>
         <form class="conv-search-form admin-card" onsubmit="event.preventDefault(); buscarConversasGlobal()">
           <label class="search-text-label">Pesquisar mensagens<input class="field" id="convBuscaGlobal" placeholder="Palavra, trecho ou nome de arquivo" /></label>
@@ -812,6 +843,14 @@ async function toggleUsuario(id, ativo) {
 // ── CONVERSAS ──────────────────────────────────────────────────────────────
 const _conv = { lista: [], filtrada: [], sel: null, pagina: 1, porPag: 60, total: 0, busca: '', inicio: '', fim: '', buscaResultados: [], globalBusca: null, requestId: 0, globalRequestId: 0 };
 
+function alternarModoLeitura() {
+  if (!_conv.sel) return;
+  const enabled = document.getElementById('panel-conversas').classList.toggle('conv-reading');
+  const button = document.getElementById('convReadingToggle');
+  button.setAttribute('aria-pressed', String(enabled));
+  button.textContent = enabled ? 'Sair da leitura' : 'Modo leitura';
+}
+
 function lerDatasBusca() {
   const inicio = document.getElementById('convDataInicio').value;
   const fim = document.getElementById('convDataFim').value;
@@ -899,7 +938,7 @@ async function carregarConversas() {
     if (!r.ok) throw new Error();
     const { privados, grupos } = await r.json();
     _conv.lista = [
-      ...privados.map(p => ({ ...p, _label: `${p.usuario1_nome} <-> ${p.usuario2_nome}` })),
+      ...privados.map(p => ({ ...p, _label: `${p.usuario1_nome} ↔ ${p.usuario2_nome}` })),
       ...grupos.map(g => ({ ...g, _label: g.nome }))
     ];
     filtrarConversas();
@@ -959,7 +998,7 @@ function renderConvLista() {
       ${preview ? `<div style="font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px;">${esc(preview)}</div>` : ''}
       <div class="conv-item-meta">
         <span class="badge ${c.tipo === 'privado' ? 'badge-blue' : 'badge-purple'}">${tipoLabel}</span>
-        <span>${total} msg${total !== 1 ? 's' : ''}</span>
+        <span>${total.toLocaleString('pt-BR')} msg${total !== 1 ? 's' : ''}</span>
         ${apagadas ? `<span class="badge badge-red">${apagadas} apagada${apagadas !== 1 ? 's' : ''}</span>` : ''}
         ${(c.etiquetas || []).slice(0, 2).map(tag => `<span class="badge badge-amber">${esc(tag)}</span>`).join('')}
         ${statusLabel ? `<span class="badge ${c.status === 'urgente' ? 'badge-red' : c.status === 'resolvido' ? 'badge-green' : 'badge-amber'}">${statusLabel}</span>` : ''}
@@ -982,9 +1021,10 @@ async function selecionarConv(i, filtros = null) {
   document.getElementById('convDataInicio').value = _conv.inicio;
   document.getElementById('convDataFim').value = _conv.fim;
   _conv.sel = c.tipo === 'privado'
-    ? { tipo: 'privado', uid1: c.usuario1_id, uid2: c.usuario2_id, titulo: c._label, totalResumo: c.total, primeiraEm: c.primeira_em, apagadas: c.apagadas, ultimaEm: c.ultima_em, chave: c.chave, favorito: c.favorito, etiquetas: c.etiquetas || [], status: c.status || '' }
+    ? { tipo: 'privado', uid1: c.usuario1_id, uid2: c.usuario2_id, nome1: c.usuario1_nome, nome2: c.usuario2_nome, titulo: c._label, totalResumo: c.total, primeiraEm: c.primeira_em, apagadas: c.apagadas, ultimaEm: c.ultima_em, chave: c.chave, favorito: c.favorito, etiquetas: c.etiquetas || [], status: c.status || '' }
     : { tipo: 'grupo', grupoId: c.grupo_id, titulo: c.nome, totalResumo: c.total, primeiraEm: c.primeira_em, apagadas: c.apagadas, ultimaEm: c.ultima_em, chave: c.chave, favorito: c.favorito, etiquetas: c.etiquetas || [], status: c.status || '' };
   renderConvLista();
+  document.getElementById('convReadingToggle').disabled = false;
   registrarEventoAdmin('consulta_conversa', c.chave || c._label);
   await carregarMsgsConv();
 }
@@ -1008,7 +1048,7 @@ async function carregarMsgsConv() {
     document.getElementById('convHeader').innerHTML = `<div>
       <div class="conv-header-title">
         <span class="badge ${s.tipo === 'privado' ? 'badge-blue' : 'badge-purple'}">${tipoLabel}</span>
-        <span class="conv-header-title-text">${esc(s.titulo)}</span>
+        ${s.tipo === 'privado' ? `<span class="conv-participant side-a" title="Mensagens à direita">${esc(s.nome1)}</span><span class="conv-participant-separator" aria-hidden="true">↔</span><span class="conv-participant side-b" title="Mensagens à esquerda">${esc(s.nome2)}</span>` : `<span class="conv-header-title-text">${esc(s.titulo)}</span>`}
       </div>
       <div class="conv-header-sub">${s.totalResumo} mensagens no histórico${s.apagadas ? ` · ${s.apagadas} apagadas` : ''} · última atividade: ${fmtDate(s.ultimaEm)}</div>
       <details class="conv-management"><summary>Favoritos, etiquetas e exportação</summary>
@@ -1024,9 +1064,17 @@ async function carregarMsgsConv() {
     </div>`;
     document.getElementById('convTotal').textContent = `${_conv.total} ${_conv.total === 1 ? 'mensagem encontrada' : 'mensagens encontradas'} · ${rotuloPeriodo(_conv.inicio, _conv.fim)}${_conv.busca ? ` · texto: “${_conv.busca}”` : ''} · horário de Brasília`;
     const body = document.getElementById('convMsgs');
-    let lastDay = '';
+    let previous = null;
     body.innerHTML = mensagens.length
-      ? mensagens.map(m => { const day = fmtDay(m.criado_em); const divider = day !== lastDay ? `<div class="conv-day-divider">${esc(day)}</div>` : ''; lastDay = day; return divider + renderMsgBubble(m, s.tipo === 'privado' ? s.uid1 : null); }).join('')
+      ? mensagens.map(m => {
+          const day = fmtDay(m.criado_em);
+          const sameDay = previous && fmtDay(previous.criado_em) === day;
+          const interval = previous ? new Date(m.criado_em) - new Date(previous.criado_em) : NaN;
+          const compact = sameDay && Number(previous.usuario_id) === Number(m.usuario_id) && !previous.apagada && !m.apagada && interval >= 0 && interval <= 5 * 60 * 1000;
+          const divider = !sameDay ? `<div class="conv-day-divider"><span>${esc(day)}</span></div>` : '';
+          previous = m;
+          return divider + renderMsgBubble(m, s.tipo === 'privado' ? s.uid1 : null, compact);
+        }).join('')
       : '<div class="conv-empty">Nenhuma mensagem neste período ou com esse texto. Ajuste os filtros ou use Limpar.</div>';
     body.scrollTop = 0;
     renderPagConv();
@@ -1115,12 +1163,10 @@ async function exportarConvCSV() {
   URL.revokeObjectURL(link.href);
 }
 
-function renderMsgBubble(m, refUid) {
-  const isOwn = refUid ? m.usuario_id === refUid : false;
+function renderMsgBubble(m, refUid, compact = false) {
+  const isOwn = refUid ? Number(m.usuario_id) === Number(refUid) : false;
   const nome = m.usuario_nome || 'Desconhecido';
-  const hora = m.apagada
-    ? `${fmtDate(m.criado_em)} - apagada em ${fmtDate(m.apagada_em)} por ${esc(m.apagada_por_nome || 'Desconhecido')}`
-    : fmtDate(m.criado_em);
+  const hora = new Date(m.criado_em).toLocaleTimeString('pt-BR', { timeZone:ADMIN_TIMEZONE, hour:'2-digit', minute:'2-digit' });
   let txt = '';
   if (m.apagada) {
     txt = m.tipo === 'arquivo'
@@ -1135,13 +1181,14 @@ function renderMsgBubble(m, refUid) {
       txt = txt.replace(re, '<mark style="background:#fbbf24;color:#1e293b;border-radius:3px;padding:0 2px;">$1</mark>');
     }
   }
-  return `<div class="msg-bubble ${isOwn ? 'own' : 'other'} ${m.apagada ? 'deleted' : ''}">
-    <div class="msg-av" style="background:${gradient(nome)}">${initials(nome)}</div>
+  return `<article class="msg-bubble ${isOwn ? 'own' : 'other'} ${compact ? 'continuation' : ''} ${m.apagada ? 'deleted' : ''}" aria-label="${esc(nome)}, ${esc(fmtDate(m.criado_em))}">
+    <div class="msg-av" aria-hidden="true" style="background:${gradient(nome)}">${esc(initials(nome))}</div>
     <div class="msg-body">
-      <div class="msg-name"><span>${esc(nome)}</span><span class="msg-time">${hora}</span></div>
-      <div class="msg-text">${txt}</div>
+      ${compact ? '' : `<div class="msg-name">${esc(nome)}</div>`}
+      <div class="msg-text"><div class="msg-content">${txt}</div><time class="msg-time" datetime="${esc(m.criado_em)}" title="${esc(fmtDate(m.criado_em))}">${esc(hora)}</time></div>
+      ${m.apagada ? `<div class="msg-deletion-note">Apagada em ${esc(fmtDate(m.apagada_em))} por ${esc(m.apagada_por_nome || 'Desconhecido')}</div>` : ''}
     </div>
-  </div>`;
+  </article>`;
 }
 
 function renderPagConv() {
@@ -1149,15 +1196,21 @@ function renderPagConv() {
   const tot = Math.ceil(_conv.total / _conv.porPag);
   if (tot <= 1) { el.textContent = _conv.total ? `${_conv.total} ${_conv.total === 1 ? 'mensagem' : 'mensagens'} · página 1 de 1` : ''; return; }
   const p = _conv.pagina;
-  el.innerHTML = `<button class="pag-btn" onclick="irPagConv(1)" ${p === 1 ? 'disabled' : ''}>Primeira</button>
+  const start = (p - 1) * _conv.porPag + 1;
+  const end = Math.min(p * _conv.porPag, _conv.total);
+  el.innerHTML = `<span class="conv-page-range">${start.toLocaleString('pt-BR')}–${end.toLocaleString('pt-BR')} de ${_conv.total.toLocaleString('pt-BR')}</span>
+    <button class="pag-btn" onclick="irPagConv(1)" ${p === 1 ? 'disabled' : ''}>Mais antigas</button>
     <button class="pag-btn" onclick="irPagConv(${p - 1})" ${p === 1 ? 'disabled' : ''}>Anterior</button>
-    <span style="font-size:12px;color:var(--muted);padding:0 8px;">${p} / ${tot}</span>
-    <button class="pag-btn" onclick="irPagConv(${p + 1})" ${p === tot ? 'disabled' : ''}>Proxima</button>
-    <button class="pag-btn" onclick="irPagConv(${tot})" ${p === tot ? 'disabled' : ''}>Ultima</button>`;
+    <form class="conv-page-jump" onsubmit="event.preventDefault();irPagConv(this.elements.pagina.value)"><label>Página<input class="field" id="convPageInput" name="pagina" type="number" inputmode="numeric" min="1" max="${tot}" value="${p}" required aria-label="Página do histórico" /></label><span>de ${tot.toLocaleString('pt-BR')}</span><button class="pag-btn" type="submit">Ir</button></form>
+    <button class="pag-btn" onclick="irPagConv(${p + 1})" ${p === tot ? 'disabled' : ''}>Próxima</button>
+    <button class="pag-btn" onclick="irPagConv(${tot})" ${p === tot ? 'disabled' : ''}>Mais recentes</button>`;
 }
 
 async function irPagConv(p) {
-  _conv.pagina = p;
+  const page = Number(p);
+  const totalPages = Math.max(1, Math.ceil(_conv.total / _conv.porPag));
+  if (!Number.isInteger(page) || page < 1 || page > totalPages) { toast(`Informe uma página entre 1 e ${totalPages}.`, 'aviso'); return; }
+  _conv.pagina = page;
   await carregarMsgsConv();
   document.getElementById('convMsgs').scrollTo({ top: 0 });
 }
