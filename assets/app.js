@@ -5824,7 +5824,7 @@ function renderMessageRow(message) {
   const attachmentExpired = message.tipo === 'arquivo' && Boolean(message.arquivo_expirado_em || !message.arquivo_url);
   const secureAttachmentSrc = getCachedAttachmentObjectUrl(message.arquivo_url);
   const filePreviewHtml = attachmentExpired
-    ? `<div class="file-preview pdf expired"><span>&#128196;</span><span>Anexo removido automaticamente apos 30 dias</span></div>`
+    ? `<div class="file-preview pdf expired"><span>&#128196;</span><span>Anexo removido</span></div>`
     : message.tipo === 'arquivo' && isImageAttachment(message)
     ? `<div class="file-preview image ${stickerAttachment ? 'sticker' : ''}"><img src="${escapeHtml(secureAttachmentSrc || ATTACHMENT_PLACEHOLDER_SRC)}" data-secure-attachment="${escapeHtml(message.arquivo_url)}" alt="${escapeHtml(message.arquivo_nome_original || 'Imagem anexada')}" loading="lazy" /></div>`
     : message.tipo === 'arquivo' && isPdfAttachment(message)
@@ -5841,7 +5841,7 @@ function renderMessageRow(message) {
       ? `<div class="file-card expired-file ${stickerAttachment ? 'sticker-card' : ''}">
          <strong>&#128196; ${escapeHtml(attachmentLabel)}: ${highlightText(message.arquivo_nome_original || 'arquivo', query)}</strong>
          ${attachmentTagsHtml}
-         <small>Removido automaticamente apos 30 dias</small>
+         <small>Arquivo indisponível</small>
        </div>${filePreviewHtml}`
       : `<a class="file-card ${stickerAttachment ? 'sticker-card' : ''}" href="#" onclick="abrirVisualizadorArquivo(${Number(message.id)}); return false;">
          <strong>${stickerAttachment ? '&#128444;' : '&#128206;'} ${escapeHtml(attachmentLabel)}: ${highlightText(message.arquivo_nome_original, query)}</strong>

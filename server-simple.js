@@ -128,8 +128,8 @@ const STATUS_FONTE_IA = new Set(['VIGENTE', 'SUBSTITUIDO', 'REVOGADO', 'ARQUIVAD
 // Janela de agrupamento das gravacoes em disco (debounce). Mudancas em rajada
 // sao persistidas em uma unica escrita assincrona dentro deste intervalo.
 const SAVE_DEBOUNCE_MS = 1000;
-const PDF_ATTACHMENT_RETENTION_DAYS = 30;
-const PDF_ATTACHMENT_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const ATTACHMENT_RETENTION_DAYS = 30;
+const ATTACHMENT_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 let codigoNormasIndexCache = null;
 let codigoNormasLoadPromise = null;
 let leiRegistrosPublicosIndexCache = null;
@@ -2469,35 +2469,40 @@ function removeFileIfExists(fileName, baseDir = UPLOAD_DIR) {
   }
 }
 
-function isPdfAttachmentMessage(message) {
-  if (!message || message.tipo !== 'arquivo') return false;
-  const ext = path.extname(message.arquivo_nome_original || message.arquivo_nome_salvo || message.arquivo_url || '').toLowerCase();
-  return ext === '.pdf' || String(message.arquivo_mimetype || '').toLowerCase() === 'application/pdf';
-}
-
-function cleanupExpiredPdfAttachments(now = new Date()) {
-  const cutoff = now.getTime() - PDF_ATTACHMENT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+function cleanupExpiredAttachments(now = new Date()) {
+  const cutoff = now.getTime() - ATTACHMENT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
   let removed = 0;
   let changed = false;
-
+  const candidates = db.mensagens.filter((message) => {
+    const createdAt = Date.parse(message.criado_em);
+    return message.tipo === 'arquivo' && !message.arquivo_expirado_em && Number.isFinite(createdAt) && createdAt <= cutoff;
+  });
+  const candidateSet = new Set(candidates);
+  const protectedFiles = new Set();
   db.mensagens.forEach((message) => {
-    if (!isPdfAttachmentMessage(message) || message.arquivo_expirado_em) return;
-    const createdAt = new Date(message.criado_em || 0).getTime();
-    if (!Number.isFinite(createdAt) || createdAt > cutoff) return;
-
-    if (message.arquivo_nome_salvo) {
-      const filePath = path.join(UPLOAD_DIR, message.arquivo_nome_salvo);
-      if (fs.existsSync(filePath)) {
-        removeFileIfExists(message.arquivo_nome_salvo);
-        removed++;
-      }
+    if (!candidateSet.has(message)) {
+      if (message.arquivo_nome_salvo) protectedFiles.add(message.arquivo_nome_salvo);
+      if (message.arquivo_thumb_nome_salvo) protectedFiles.add(message.arquivo_thumb_nome_salvo);
     }
-
+  });
+  candidates.forEach((message) => {
+    try {
+      for (const [name, dir] of [[message.arquivo_nome_salvo, UPLOAD_DIR], [message.arquivo_thumb_nome_salvo, THUMB_DIR]]) {
+        if (!name || protectedFiles.has(name)) continue;
+        if (path.basename(name) !== name) throw new Error('Nome de arquivo invalido');
+        try { fs.unlinkSync(path.join(dir, name)); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+      }
+    } catch (err) {
+      console.error('Falha ao remover anexo expirado:', err.message);
+      return;
+    }
     message.arquivo_expirado_em = now.toISOString();
-    message.arquivo_retencao_dias = PDF_ATTACHMENT_RETENTION_DAYS;
-    message.arquivo_removido_motivo = 'retencao_pdf';
+    message.arquivo_retencao_dias = ATTACHMENT_RETENTION_DAYS;
+    message.arquivo_removido_motivo = 'retencao_anexo';
     message.arquivo_nome_salvo = null;
+    message.arquivo_thumb_nome_salvo = null;
     message.arquivo_url = null;
+    removed++;
     changed = true;
   });
 
@@ -6760,24 +6765,24 @@ setInterval(() => {
 }, 15000);
 
 try {
-  const result = cleanupExpiredPdfAttachments();
+  const result = cleanupExpiredAttachments();
   if (result.removed) {
-    console.log(`PDFs expirados removidos: ${result.removed}`);
+    console.log(`Anexos expirados removidos: ${result.removed}`);
   }
 } catch (err) {
-  console.error('Erro ao limpar PDFs expirados:', err);
+  console.error('Erro ao limpar anexos expirados:', err);
 }
 
 setInterval(() => {
   try {
-    const result = cleanupExpiredPdfAttachments();
+    const result = cleanupExpiredAttachments();
     if (result.removed) {
-      console.log(`PDFs expirados removidos: ${result.removed}`);
+      console.log(`Anexos expirados removidos: ${result.removed}`);
     }
   } catch (err) {
-    console.error('Erro ao limpar PDFs expirados:', err);
+    console.error('Erro ao limpar anexos expirados:', err);
   }
-}, PDF_ATTACHMENT_CLEANUP_INTERVAL_MS);
+}, ATTACHMENT_CLEANUP_INTERVAL_MS);
 
 pruneAutomaticBackups(AUTOMATIC_BACKUP_RETENTION);
 
