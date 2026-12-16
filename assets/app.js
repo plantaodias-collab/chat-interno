@@ -2130,7 +2130,7 @@ function getMessageCopyText(message) {
   if (!message) return '';
   if (message.tipo === 'arquivo') {
     if (message.arquivo_expirado_em) {
-      return [message.arquivo_nome_original || 'PDF', 'Arquivo removido automaticamente apos 30 dias'].join('\n');
+      return [message.arquivo_nome_original || 'Arquivo', 'Arquivo removido'].join('\n');
     }
     const url = message.arquivo_url ? new URL(getProtectedAttachmentUrl(message.arquivo_url), window.location.origin).href : '';
     return [message.arquivo_nome_original || 'Arquivo', url].filter(Boolean).join('\n');

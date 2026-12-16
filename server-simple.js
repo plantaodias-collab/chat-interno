@@ -2418,7 +2418,7 @@ function listarGruposVisiveisParaUsuario(userId) {
 
 function getArquivoPreviewLabel(message) {
   const ext = path.extname(message?.arquivo_nome_original || message?.arquivo_url || '').toLowerCase();
-  if (message?.arquivo_expirado_em) return 'PDF removido';
+  if (message?.arquivo_expirado_em) return 'Arquivo removido';
   if (['.gif', '.webp'].includes(ext)) return 'Figurinha';
   if (['.jpg', '.jpeg', '.png'].includes(ext)) return 'Imagem';
   if (ext === '.avi') return 'Video';
@@ -6685,6 +6685,48 @@ async function enviarPushParaUsuario(usuarioId, payload) {
 
 if (!AI_EVAL_MODE) {
 const PORT = process.env.PORT || 3000;
+function limparAnexosAutorizadosDe2026() {
+  if (process.env.RAILWAY_ENVIRONMENT_NAME !== 'production' || path.resolve(STORAGE_ROOT) !== '/app/storage') return;
+  const marker = path.join(DATA_DIR, '.limpeza-anexos-20261216-concluida');
+  if (fs.existsSync(marker)) return;
+  const cutoff = Date.parse('2026-11-01T12:33:09.990Z');
+  const candidates = db.mensagens.filter((m) => m.tipo === 'arquivo' && !m.arquivo_expirado_em && Number.isFinite(Date.parse(m.criado_em)) && Date.parse(m.criado_em) < cutoff && m.arquivo_nome_salvo);
+  const candidateSet = new Set(candidates);
+  const protectedNames = new Set();
+  for (const m of db.mensagens) {
+    if (!candidateSet.has(m)) {
+      if (m.arquivo_nome_salvo) protectedNames.add(m.arquivo_nome_salvo);
+      if (m.arquivo_thumb_nome_salvo) protectedNames.add(m.arquivo_thumb_nome_salvo);
+    }
+  }
+  let removed = 0;
+  for (const m of candidates) {
+    const names = [[m.arquivo_nome_salvo, UPLOAD_DIR], [m.arquivo_thumb_nome_salvo, THUMB_DIR]];
+    try {
+      for (const [name, dir] of names) {
+        if (!name || protectedNames.has(name)) continue;
+        if (name !== path.basename(name)) throw new Error('Nome de arquivo invalido');
+        try { fs.unlinkSync(path.join(dir, name)); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+      }
+      m.arquivo_expirado_em = new Date().toISOString();
+      m.arquivo_retencao_dias = 45;
+      m.arquivo_removido_motivo = 'limpeza_autorizada';
+      m.arquivo_nome_salvo = null;
+      m.arquivo_thumb_nome_salvo = null;
+      m.arquivo_url = null;
+      removed++;
+    } catch (err) {
+      console.error('Falha ao limpar anexo:', err.message);
+    }
+  }
+  db.saveFile('mensagens.json', db.mensagens);
+  if (removed !== candidates.length) throw new Error(`Limpeza parcial: ${removed} de ${candidates.length}`);
+  fs.writeFileSync(marker, JSON.stringify({ cutoff: new Date(cutoff).toISOString(), removed, total: candidates.length }));
+  console.log(`Limpeza de anexos autorizada: ${removed} de ${candidates.length}`);
+}
+
+try { limparAnexosAutorizadosDe2026(); } catch (err) { console.error('Falha na limpeza autorizada:', err); }
+
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Servidor rodando em http://localhost:${PORT}`);
   console.log(`Storage root: ${STORAGE_ROOT}`);
