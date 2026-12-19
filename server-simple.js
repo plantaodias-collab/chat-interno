@@ -6105,6 +6105,18 @@ function getAdminConversationMetaKey(tipo, values) {
   return `privado:${ids[0]}:${ids[1]}`;
 }
 
+function selectAdminConversationMessages(tipo, values, filters) {
+  const grupoId = Number(values.grupoId);
+  const uid1 = Number(values.uid1);
+  const uid2 = Number(values.uid2);
+  return getAdminConversationMessages().filter((message) => {
+    const belongs = tipo === 'grupo' ? message.grupo_id === grupoId :
+      (message.usuario_id === uid1 && message.usuario_destino_id === uid2) ||
+      (message.usuario_id === uid2 && message.usuario_destino_id === uid1);
+    return belongs && matchesAdminMessageFilters(message, filters);
+  });
+}
+
 function getAdminConversationMeta(key) {
   const meta = db.admin_conversas?.[key] || {};
   return {
@@ -6250,13 +6262,79 @@ app.post('/api/admin/auditoria/evento', verificarToken, (req, res) => {
 
 app.post('/api/admin/conversas/exportar', verificarToken, (req, res) => {
   if (!isAdminUser(req.userId)) return res.status(403).json({ erro: 'Acesso negado' });
-  const tipo = req.body?.tipo === 'grupo' ? 'grupo' : 'privado';
-  const detalhe = tipo === 'grupo'
-    ? `grupo:${Number(req.body?.grupoId)}`
-    : `privado:${Number(req.body?.uid1)}:${Number(req.body?.uid2)}`;
-  if (!getAdminConversationMetaKey(tipo, req.body || {})) return res.status(400).json({ erro: 'Conversa invalida' });
-  registrarAuditoria({ acao: 'exportada', usuarioId: req.userId, usuarioNome: db.usuarios.find((u) => Number(u.id) === Number(req.userId))?.nome, detalhe, req });
-  res.json({ ok: true });
+  const values = req.body || {};
+  const tipo = values.tipo === 'grupo' ? 'grupo' : 'privado';
+  const key = getAdminConversationMetaKey(tipo, values);
+  if (!key) return res.status(400).json({ erro: 'Conversa inválida.' });
+  const usuarioNome = db.usuarios.find((u) => Number(u.id) === Number(req.userId))?.nome;
+  const { formato, escopo } = values;
+  // Mantém o registro avulso de exportação usado pelas versões anteriores do painel.
+  if (formato === undefined) {
+    registrarAuditoria({ acao: 'exportada', usuarioId: req.userId, usuarioNome, detalhe: key, req });
+    return res.json({ ok: true });
+  }
+  if (!['txt', 'csv'].includes(formato) || !['historico', 'resultados'].includes(escopo)) {
+    return res.status(400).json({ erro: 'Formato ou escopo de exportação inválido.' });
+  }
+  const filters = getAdminMessageFilters(escopo === 'historico' ? {} : values);
+  if (filters.erro) return res.status(400).json({ erro: filters.erro });
+
+  const mensagens = selectAdminConversationMessages(tipo, values, filters);
+  const nomes = new Map(db.usuarios.map((u) => [Number(u.id), u.nome]));
+  const titulo = tipo === 'grupo'
+    ? db.grupos.find((g) => Number(g.id) === Number(values.grupoId))?.nome || `Grupo ${values.grupoId}`
+    : [values.uid1, values.uid2].map((id) => nomes.get(Number(id)) || `Usuário ${id}`).join(' e ');
+  const dataHora = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: APP_TIMEZONE, day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+  });
+  const formatarData = (value) => value && Number.isFinite(Date.parse(value)) ? dataHora.format(new Date(value)) : '';
+  const linhas = mensagens.map((message) => ({
+    data: formatarData(message.criado_em),
+    autor: nomes.get(Number(message.usuario_id)) || `Usuário ${message.usuario_id}`,
+    tipo: message.tipo || 'texto',
+    conteudo: message.conteudo || '',
+    arquivo: message.arquivo_nome_original || (message.tipo === 'arquivo' ? message.arquivo_nome_salvo || 'Arquivo' : ''),
+    apagada: Boolean(message.apagada || message.apagada_em),
+    apagadaEm: formatarData(message.apagada_em),
+    apagadaPor: message.apagada_por ? nomes.get(Number(message.apagada_por)) || `Usuário ${message.apagada_por}` : '',
+    arquivoExpiradoEm: formatarData(message.arquivo_expirado_em)
+  }));
+  let conteudo;
+  if (formato === 'csv') {
+    const csv = (value) => {
+      const text = String(value ?? '');
+      const safe = /^[\s\uFEFF]*[=+@-]/u.test(text) ? `'${text}` : text;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const rows = [['Data (Brasília)', 'Usuário', 'Tipo', 'Mensagem', 'Arquivo', 'Apagada', 'Apagada em (Brasília)', 'Apagada por', 'Anexo expirado em (Brasília)', 'Conversa']];
+    linhas.forEach((m) => rows.push([m.data, m.autor, m.tipo, m.conteudo, m.arquivo, m.apagada ? 'Sim' : 'Não', m.apagadaEm, m.apagadaPor, m.arquivoExpiradoEm, titulo]));
+    conteudo = rows.map((row) => row.map(csv).join(';')).join('\r\n');
+  } else {
+    const header = [
+      `Chat Interno — ${titulo}`,
+      `Exportação em ${formatarData(new Date().toISOString())} (horário de Brasília)`,
+      `${linhas.length} ${linhas.length === 1 ? 'mensagem' : 'mensagens'} · ${escopo === 'historico' ? 'Histórico completo' : 'Resultados da busca'}`
+    ];
+    if (filters.inicio || filters.fim) header.push(`Período: ${filters.inicio || 'sem data inicial'} a ${filters.fim || 'sem data final'}`);
+    if (filters.busca) header.push(`Texto pesquisado: ${String(values.busca || values.q || '').slice(0, 200)}`);
+    header.push('Os anexos são identificados pelo nome do arquivo.');
+    const entries = linhas.map((m) => [
+      `[${m.data || 'sem data'}] ${m.autor}${m.apagada ? ' [MENSAGEM APAGADA]' : ''}`,
+      m.conteudo,
+      m.arquivo ? `Anexo: ${m.arquivo}${m.arquivoExpiradoEm ? ` (expirado em ${m.arquivoExpiradoEm})` : ''}` : '',
+      m.apagadaEm ? `Apagada em ${m.apagadaEm}${m.apagadaPor ? ` por ${m.apagadaPor}` : ''}` : ''
+    ].filter(Boolean).join('\r\n'));
+    conteudo = [header.join('\r\n'), ...entries].join('\r\n\r\n');
+  }
+  const slug = titulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').slice(0, 100).toLowerCase() || key.replace(/:/g, '-');
+  const nomeEscopo = escopo === 'historico' ? 'historico' : `resultados${filters.inicio ? `-de-${filters.inicio}` : ''}${filters.fim ? `-ate-${filters.fim}` : ''}`;
+  const detalhe = `${key} · ${formato.toUpperCase()} · ${nomeEscopo} · ${linhas.length} mensagens`;
+  registrarAuditoria({ acao: 'exportada', usuarioId: req.userId, usuarioNome, detalhe, req });
+  res.set('Cache-Control', 'no-store');
+  res.attachment(`conversa-${slug}-${nomeEscopo}.${formato}`);
+  res.type(formato === 'csv' ? 'text/csv; charset=utf-8' : 'text/plain; charset=utf-8');
+  return res.send('\ufeff' + conteudo);
 });
 
 // Mensagens de uma conversa privada (admin bypass — sem marcar como lida)
@@ -6268,14 +6346,10 @@ app.get('/api/admin/conversas/privadas/:uid1/:uid2', verificarToken, (req, res) 
   const uid2 = parseInt(req.params.uid2, 10);
   const pagina = Math.max(1, Number.parseInt(req.query.pagina, 10) || 1);
   const porPagina = Math.min(10000, Math.max(1, Number.parseInt(req.query.por_pagina, 10) || 100));
-  let msgs = getAdminConversationMessages().filter(
-    (m) => (m.usuario_id === uid1 && m.usuario_destino_id === uid2) ||
-            (m.usuario_id === uid2 && m.usuario_destino_id === uid1)
-  ).map(enrichAdminMessage);
-  msgs = msgs.filter((m) => matchesAdminMessageFilters(m, filters));
+  const msgs = selectAdminConversationMessages('privado', { uid1, uid2 }, filters);
   const total = msgs.length;
   const offset = (pagina - 1) * porPagina;
-  res.json({ mensagens: msgs.slice(offset, offset + porPagina), total, pagina, timezone: APP_TIMEZONE });
+  res.json({ mensagens: msgs.slice(offset, offset + porPagina).map(enrichAdminMessage), total, pagina, timezone: APP_TIMEZONE });
 });
 
 // Mensagens de um grupo (admin bypass)
@@ -6286,11 +6360,10 @@ app.get('/api/admin/conversas/grupo/:grupoId', verificarToken, (req, res) => {
   const grupoId = parseInt(req.params.grupoId, 10);
   const pagina = Math.max(1, Number.parseInt(req.query.pagina, 10) || 1);
   const porPagina = Math.min(10000, Math.max(1, Number.parseInt(req.query.por_pagina, 10) || 100));
-  let msgs = getAdminConversationMessages().filter((m) => m.grupo_id === grupoId).map(enrichAdminMessage);
-  msgs = msgs.filter((m) => matchesAdminMessageFilters(m, filters));
+  const msgs = selectAdminConversationMessages('grupo', { grupoId }, filters);
   const total = msgs.length;
   const offset = (pagina - 1) * porPagina;
-  res.json({ mensagens: msgs.slice(offset, offset + porPagina), total, pagina, timezone: APP_TIMEZONE });
+  res.json({ mensagens: msgs.slice(offset, offset + porPagina).map(enrichAdminMessage), total, pagina, timezone: APP_TIMEZONE });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
