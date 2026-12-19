@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 const net = require('node:net');
 const { spawn } = require('node:child_process');
 const jwt = require('jsonwebtoken');
+const pdfParse = require('pdf-parse');
 const fixtures = require('./fixtures/admin-search-data');
 
 test('busca e exportação administrativas respeitam datas de Brasília, histórico e permissões', async t => {
@@ -81,7 +82,8 @@ test('busca e exportação administrativas respeitam datas de Brasília, histór
     const headers={'Content-Type':'application/json'};
     if(userId) headers.Authorization=`Bearer ${jwt.sign({id:userId,auth_version:0},secret,{expiresIn:'5m'})}`;
     const response=await fetch(`${base}/api/admin/conversas/exportar`,{method:'POST',headers,body:JSON.stringify(dados)});
-    return {status:response.status,headers:response.headers,body:await response.text()};
+    const body=dados.formato==='pdf' && response.ok ? Buffer.from(await response.arrayBuffer()) : await response.text();
+    return {status:response.status,headers:response.headers,body};
   }
   const privateExport={tipo:'privado',uid1:1,uid2:2,formato:'txt',escopo:'resultados',data_inicio:'2026-11-19',data_fim:'2026-11-19'};
   const filtered=await exportar(privateExport);
@@ -117,10 +119,60 @@ test('busca e exportação administrativas respeitam datas de Brasília, histór
   assert.match(long.body,/Mensagem extensa 12248$/);
   const formula=await exportar({...longConversation,formato:'csv',escopo:'resultados',busca:'=teste'});
   assert.match(formula.body,/"'=teste ""aspas"";\nsegunda linha"/);
+
+  const pdf=await exportar({...privateExport,formato:'pdf'});
+  assert.equal(pdf.status,200);
+  assert.equal(pdf.headers.get('content-type'),'application/pdf');
+  assert.equal(pdf.headers.get('cache-control'),'no-store');
+  assert.match(pdf.headers.get('content-disposition'),/conversa-admin-de-teste-e-ana-de-teste-resultados-de-2026-11-19-ate-2026-11-19\.pdf/);
+  const filteredPdf=await pdfParse(pdf.body);
+  assert.match(filteredPdf.text,/3 mensagens/);
+  assert.match(filteredPdf.text,/Início do dia/);
+  assert.match(filteredPdf.text,/Certidão conferida/);
+  assert.match(filteredPdf.text,/Fim do dia/);
+  assert.doesNotMatch(filteredPdf.text,/Antes do dia|Dia seguinte/);
+  assert.ok(filteredPdf.text.indexOf('Início do dia') < filteredPdf.text.indexOf('Certidão conferida'));
+  const groupPdf=await exportar({tipo:'grupo',grupoId:101,formato:'pdf',escopo:'resultados',data_inicio:'2026-11-19',data_fim:'2026-11-19'});
+  assert.equal(groupPdf.status,200);
+  const parsedGroup=await pdfParse(groupPdf.body);
+  assert.match(parsedGroup.text,/Relatório\.pdf/);
+  assert.match(parsedGroup.text,/Mensagem apagada/);
+  assert.match(parsedGroup.text,/Registro removido/);
+
+  const longPdf=await exportar({...longConversation,formato:'pdf'});
+  assert.equal(longPdf.status,200);
+  const parsedLong=await pdfParse(longPdf.body);
+  assert.ok(parsedLong.numpages>1);
+  assert.match(parsedLong.text,/12\.249 mensagens/);
+  const ids=[...parsedLong.text.matchAll(/Mensagem extensa (\d+)/g)].map(match=>Number(match[1]));
+  assert.deepEqual(ids,Array.from({length:12249},(_,i)=>i).filter(i=>i!==1),'PDF deve conter todas as mensagens, sem duplicação ou truncamento');
+  assert.match(parsedLong.text,/segunda linha/);
+  assert.equal((await exportar({...privateExport,formato:'pdf'},2)).status,403);
+  assert.equal((await exportar({...privateExport,formato:'pdf'},null)).status,401);
   assert.equal((await exportar({...privateExport,data_fim:'2026-02-30'})).status,400);
   assert.equal((await exportar({...privateExport,formato:'html'})).status,400);
   assert.equal((await exportar(privateExport,2)).status,403);
   assert.equal((await exportar(privateExport,null)).status,401);
   const audit=JSON.parse(fs.readFileSync(path.join(dataDir,'auditoria.json'),'utf8'));
   assert.ok(audit.some(e=>e.acao==='exportada' && e.usuario_id===1 && e.detalhe.includes('12249 mensagens')));
+  assert.ok(audit.some(e=>e.acao==='exportada' && e.usuario_id===1 && e.detalhe.includes('PDF') && e.detalhe.includes('12249 mensagens')));
+});
+
+test('PDF de conversa pagina o conteúdo de mensagens e nomes excepcionalmente longos', async () => {
+  const { createConversationPdf } = require('../admin-conversation-pdf');
+  const longName='Nome completo do autor '.repeat(120)+'Fim do nome';
+  const title='Título da conversa '.repeat(100)+'Fim do título';
+  const content=Array.from({length:130},(_,i)=>`Linha numerada ${i}. Texto com acentuação e informações.`).join('\n');
+  const pdf=await createConversationPdf({
+    titulo:title,tipo:'privado',firstUserId:1,escopo:'historico',filters:{},search:'',timeZone:'America/Sao_Paulo',exportedAt:'19/12/2026, 12:00:00',
+    rows:[{usuarioId:1,autor:longName,criadoEm:'2026-11-19T15:00:00Z',conteudo:content},{usuarioId:2,autor:'Ana',criadoEm:'2026-11-19T15:01:00Z',conteudo:'Última mensagem. 中'}]
+  });
+  const parsed=await pdfParse(pdf);
+  assert.ok(parsed.numpages>1);
+  assert.match(parsed.text,/Fim do título/);
+  assert.match(parsed.text,/Fim do nome/);
+  const lines=[...parsed.text.matchAll(/Linha numerada (\d+)\./g)].map(match=>Number(match[1]));
+  assert.deepEqual(lines,Array.from({length:130},(_,i)=>i));
+  assert.match(parsed.text,/Última mensagem\./);
+  assert.match(parsed.text,/\[U\+4E2D\]/);
 });

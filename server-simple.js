@@ -15,6 +15,7 @@ const { pipeline } = require('stream/promises');
 const multer = require('multer');
 const sharp = require('sharp');
 const pdfParse = require('pdf-parse');
+const { createConversationPdf } = require('./admin-conversation-pdf');
 
 const app = express();
 const AI_EVAL_MODE = process.env.CHAT_INTERNO_AI_EVAL === 'true';
@@ -6260,7 +6261,7 @@ app.post('/api/admin/auditoria/evento', verificarToken, (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/admin/conversas/exportar', verificarToken, (req, res) => {
+app.post('/api/admin/conversas/exportar', verificarToken, async (req, res) => {
   if (!isAdminUser(req.userId)) return res.status(403).json({ erro: 'Acesso negado' });
   const values = req.body || {};
   const tipo = values.tipo === 'grupo' ? 'grupo' : 'privado';
@@ -6273,7 +6274,7 @@ app.post('/api/admin/conversas/exportar', verificarToken, (req, res) => {
     registrarAuditoria({ acao: 'exportada', usuarioId: req.userId, usuarioNome, detalhe: key, req });
     return res.json({ ok: true });
   }
-  if (!['txt', 'csv'].includes(formato) || !['historico', 'resultados'].includes(escopo)) {
+  if (!['txt', 'csv', 'pdf'].includes(formato) || !['historico', 'resultados'].includes(escopo)) {
     return res.status(400).json({ erro: 'Formato ou escopo de exportação inválido.' });
   }
   const filters = getAdminMessageFilters(escopo === 'historico' ? {} : values);
@@ -6290,6 +6291,8 @@ app.post('/api/admin/conversas/exportar', verificarToken, (req, res) => {
   });
   const formatarData = (value) => value && Number.isFinite(Date.parse(value)) ? dataHora.format(new Date(value)) : '';
   const linhas = mensagens.map((message) => ({
+    criadoEm: message.criado_em,
+    usuarioId: message.usuario_id,
     data: formatarData(message.criado_em),
     autor: nomes.get(Number(message.usuario_id)) || `Usuário ${message.usuario_id}`,
     tipo: message.tipo || 'texto',
@@ -6301,7 +6304,18 @@ app.post('/api/admin/conversas/exportar', verificarToken, (req, res) => {
     arquivoExpiradoEm: formatarData(message.arquivo_expirado_em)
   }));
   let conteudo;
-  if (formato === 'csv') {
+  if (formato === 'pdf') {
+    try {
+      conteudo = await createConversationPdf({
+        titulo, tipo, firstUserId: values.uid1, escopo, filters,
+        search: filters.busca ? String(values.busca || values.q || '').slice(0, 200) : '',
+        rows: linhas, timeZone: APP_TIMEZONE, exportedAt: formatarData(new Date().toISOString())
+      });
+    } catch (error) {
+      console.error('Falha ao gerar PDF de conversa:', error.message);
+      return res.status(500).json({ erro: 'Não foi possível gerar o PDF da conversa.' });
+    }
+  } else if (formato === 'csv') {
     const csv = (value) => {
       const text = String(value ?? '');
       const safe = /^[\s\uFEFF]*[=+@-]/u.test(text) ? `'${text}` : text;
@@ -6333,8 +6347,9 @@ app.post('/api/admin/conversas/exportar', verificarToken, (req, res) => {
   registrarAuditoria({ acao: 'exportada', usuarioId: req.userId, usuarioNome, detalhe, req });
   res.set('Cache-Control', 'no-store');
   res.attachment(`conversa-${slug}-${nomeEscopo}.${formato}`);
-  res.type(formato === 'csv' ? 'text/csv; charset=utf-8' : 'text/plain; charset=utf-8');
-  return res.send('\ufeff' + conteudo);
+  const contentType = { csv: 'text/csv; charset=utf-8', pdf: 'application/pdf', txt: 'text/plain; charset=utf-8' };
+  res.type(contentType[formato]);
+  return res.send(formato === 'pdf' ? conteudo : '\ufeff' + conteudo);
 });
 
 // Mensagens de uma conversa privada (admin bypass — sem marcar como lida)

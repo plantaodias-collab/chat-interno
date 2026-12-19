@@ -198,127 +198,190 @@
     #toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 18px; font-size: 13px; z-index: 9999; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
 
     /* Administração: contraste, filtros explícitos e leitura sustentada. */
-    :root { --bg:#0f1b2b; --surface:#16263b; --surface2:#203249; --border:#30445d; --text:#edf3fa; --muted:#a9bcd3; --accent:#548ed4; color-scheme:dark; }
-    body { font-size:14px; line-height:1.45; }
+    :root { --bg:#0c1523; --surface:#131f30; --surface2:#1b2a3f; --border:#2b3b51; --text:#edf3fa; --muted:#a6b7cd; --accent:#7ab3ff; --radius:14px; color-scheme:dark; }
+    body { font-size:14px; line-height:1.5; }
     button, input, select, textarea { font:inherit; }
     button, a, summary { -webkit-tap-highlight-color:transparent; }
     :is(button,a,input,textarea,select,summary):focus-visible { outline:2px solid #9bc8ff; outline-offset:3px; }
+    button:disabled { opacity:.5; cursor:default; }
+    textarea { resize:vertical; min-height:100px; }
+    input[type="checkbox"] { accent-color:#6ba8f7; width:15px; height:15px; }
+    #loginScreen { padding:24px; background:radial-gradient(ellipse at 50% 0%,#1a3552 0%,var(--bg) 62%); }
+    .login-card { width:min(420px,100%); padding:34px; border-radius:20px; box-shadow:0 20px 60px #0005; }
+    .login-card h1 { font-size:25px; letter-spacing:-.04em; margin-bottom:6px; }
+    .login-card .btn-primary { margin-top:8px; min-height:43px; }
     #appScreen { height:100dvh; }
-    .topbar { min-height:62px; flex:0 0 62px; padding-inline:24px; background:#13233a; }
-    .topbar-brand { font-size:14px; font-weight:650; letter-spacing:0; }
-    .topbar-brand span { margin-left:10px; padding-left:12px; border-left:1px solid var(--border); font-weight:450; color:var(--muted); }
-    .topbar-user { font-size:12px; color:#c5d5e8; }
-    .sidebar { width:216px; padding:18px 12px; background:#13233a; gap:5px; }
-    .sidebar-section { color:#92aac6; font-size:10px; letter-spacing:.1em; margin-top:6px; }
-    .tab-btn { min-height:40px; color:#becee1; font-size:13px; border:1px solid transparent; }
-    .tab-btn.active { color:#e4f0ff; background:#25476e; border-color:#426a97; font-weight:600; }
-    .tab-btn:hover { background:#203b59; }
-    .content { height:auto; padding:24px; }
+    .topbar { min-height:68px; flex:0 0 68px; padding-inline:26px; background:#101c2d; }
+    .topbar-brand { display:flex; align-items:center; gap:11px; font-size:14px; font-weight:750; letter-spacing:-.015em; white-space:nowrap; }
+    .topbar-brand::before { content:'DC'; display:grid; place-items:center; width:34px; height:34px; border:1px solid #47688f; border-radius:10px; background:#203e61; color:#cfe6ff; font-size:12px; font-weight:750; letter-spacing:.04em; }
+    .topbar-brand span { margin-left:0; padding-left:12px; border-left:1px solid var(--border); font-size:13px; font-weight:500; color:var(--muted); }
+    .topbar-user { font-size:13px; color:#d0dcec; max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .btn-back, .btn-logout { min-height:34px; display:inline-flex; align-items:center; padding:6px 11px; font-size:12px; font-weight:550; border-color:#35465d; color:#cbd8ea; }
+    .btn-logout { margin-left:2px; }
+    .sidebar { width:218px; padding:20px 12px; background:#101c2d; gap:5px; }
+    .sidebar-section { color:#859ebd; font-size:10px; font-weight:700; letter-spacing:.1em; margin:10px 0 2px; padding:4px 11px; }
+    .sidebar-section:first-child { margin-top:0; }
+    .tab-btn { min-height:44px; position:relative; padding:7px 10px; gap:10px; color:#c0cde0; font-size:13px; border:1px solid transparent; border-radius:10px; }
+    .tab-btn .icon { display:grid; place-items:center; width:28px; height:28px; border-radius:8px; background:#1a2b41; font-size:14px; }
+    .tab-btn.active { color:#eaf3ff; background:#203b5c; border-color:#34557b; font-weight:650; }
+    .tab-btn.active .icon { background:#2c527e; }
+    .tab-btn:hover { background:#1a2e46; color:var(--text); }
+    .content { height:auto; padding:25px clamp(18px,2.4vw,36px); }
     .panel:not(#panel-conversas) { max-width:1540px; margin-inline:auto; }
-    .panel-title { font-size:24px; font-weight:650; letter-spacing:-.025em; margin-bottom:6px; }
-    .panel-description { color:var(--muted); margin-bottom:20px; font-size:13px; }
-    .field { min-height:38px; padding:8px 11px; border-color:#3d536f; background:#192d44; font-size:13px; }
-    .field::placeholder { color:#9bb0c9; opacity:1; }
-    .field:focus { border-color:#80b3ee; box-shadow:0 0 0 3px rgba(111,165,230,.10); }
-    label { display:grid; gap:5px; min-width:0; font-size:12px; color:#becee1; }
-    .btn { min-height:36px; padding:8px 13px; font-size:12px; font-weight:600; }
-    .btn-sm { min-height:30px; padding:5px 9px; }
-    .btn-primary { background:#356eae; }
-    .btn-primary:hover { background:#457fbe; }
-    .btn-secondary { background:#223a55; border-color:#3a5676; }
+    .panel-title { font-size:27px; line-height:1.25; font-weight:710; letter-spacing:-.04em; margin-bottom:5px; }
+    .panel-description { color:var(--muted); margin-bottom:23px; font-size:13px; }
+    .admin-section-head { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:12px 20px; margin-bottom:20px; }
+    .admin-section-head .panel-description { margin-bottom:0; }
+    .field { min-height:40px; padding:9px 12px; border-color:#354962; background:#16263a; font-size:13px; }
+    .field::placeholder { color:#8fa5c0; opacity:1; }
+    .field:focus { border-color:#79adf0; box-shadow:0 0 0 3px rgba(111,165,230,.10); }
+    label { display:grid; gap:6px; min-width:0; font-size:12px; font-weight:550; color:#c8d5e7; }
+    .btn { min-height:39px; display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:8px 14px; font-size:12px; font-weight:650; white-space:nowrap; }
+    .btn-sm { min-height:32px; padding:5px 10px; }
+    .btn-primary { background:#3679c8; }
+    .btn-primary:hover { background:#438bd8; }
+    .btn-secondary { background:#1c3049; border-color:#38516f; }
+    .btn-secondary:hover { background:#294665; }
     .btn-danger { background:#552b36; color:#ffd7de; border:1px solid #864553; }
     .btn-danger:hover { background:#753342; }
-    .admin-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:16px; }
-    .user-summary { display:flex; flex-wrap:wrap; gap:12px 28px; margin:0 0 18px; color:var(--muted); }
-    .user-summary strong { color:var(--text); font-size:20px; font-weight:600; margin-right:5px; }
-    .user-create { display:grid; grid-template-columns:minmax(160px,1fr) minmax(220px,1.2fr) auto; gap:14px; align-items:end; max-width:900px; margin-bottom:22px; }
+    .admin-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px; min-width:0; box-shadow:0 5px 14px #0001; }
+    .section-title { font-size:15px; font-weight:650; color:var(--text); margin-bottom:15px; }
+    .admin-form-card { display:grid; gap:15px; width:min(100%,780px); margin-bottom:22px; }
+    .admin-form-card .section-title { margin-bottom:0; }
+    .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .form-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+    .admin-two-col { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+    .admin-table-shell { overflow:auto; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); min-width:0; }
+    .admin-table-shell > p { padding:20px; }
+    .admin-state { padding:22px; text-align:center; color:var(--muted); }
+    .user-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:0 0 20px; color:var(--muted); }
+    .user-summary span { display:flex; flex-direction:column-reverse; gap:4px; min-width:0; padding:17px 20px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); font-size:12px; }
+    .user-summary strong { color:var(--text); font-size:26px; line-height:1.2; font-weight:700; font-variant-numeric:tabular-nums; }
+    .user-create { display:grid; grid-template-columns:minmax(160px,1fr) minmax(220px,1.2fr) auto; gap:14px; align-items:end; margin-bottom:22px; }
+    .user-create .section-title { grid-column:1 / -1; margin:0; }
     .user-tools { display:flex; align-items:end; flex-wrap:wrap; gap:12px; margin:0 0 14px; }
     .user-tools label:first-child { flex:0 1 360px; }
     .user-tools label:nth-child(2) { width:150px; }
     #usuariosContagem { margin-left:auto; font-size:12px; color:var(--muted); padding-bottom:10px; }
-    #listaUsuarios { overflow:auto; max-height:calc(100dvh - 405px); min-height:150px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
-    .data-table th { position:sticky; top:0; z-index:1; background:#1d324c; color:#c0d3e9; font-size:11px; font-weight:600; padding:12px; letter-spacing:.04em; }
-    .data-table td { padding:11px 12px; border-color:#293b51; }
-    .data-table tr:hover td { background:#203952; }
-    .badge { font-size:11px; font-weight:550; padding:3px 8px; }
+    #listaUsuarios { max-height:calc(100dvh - 430px); min-height:150px; }
+    .data-table { min-width:530px; }
+    .data-table th { position:sticky; top:0; z-index:1; background:#192a40; color:#aebfd5; font-size:11px; font-weight:650; padding:13px 16px; letter-spacing:.045em; white-space:nowrap; }
+    .data-table td { padding:13px 16px; border-color:#28374b; vertical-align:middle; }
+    .data-table tr:hover td { background:#192b42; }
+    .data-table td:last-child { white-space:nowrap; }
+    .user-cell { display:flex; align-items:center; gap:9px; min-width:0; }
+    .user-avatar { display:grid; place-items:center; width:32px; height:32px; border-radius:10px; background:#213b5b; color:#dbeaff; font-size:11px; font-weight:700; flex-shrink:0; }
+    .user-name { font-weight:600; }
+    .user-edit { padding:0 8px; min-height:28px; margin-left:auto; }
+    .user-actions { display:flex; align-items:center; gap:6px; }
+    #grupoMembrosCheck { display:flex; flex-wrap:wrap; gap:8px; max-height:210px; overflow:auto; padding:10px; border:1px solid var(--border); border-radius:10px; background:#101b2a; }
+    #grupoMembrosCheck label { display:inline-flex; align-items:center; gap:6px; padding:5px 9px; background:#192a40; border:1px solid #30445f; border-radius:7px; cursor:pointer; }
+    #grupoMembrosCheck label:has(input:checked) { background:#203d5e; border-color:#5c92cb; color:#e5f1ff; }
+    .kpi-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+    .kpi-card { padding:18px; display:flex; flex-direction:column-reverse; gap:6px; box-shadow:0 5px 14px #0001; }
+    .kpi-val { font-size:25px; line-height:1.25; font-weight:700; font-variant-numeric:tabular-nums; }
+    .kpi-lbl { margin:0; color:#bac8dc; font-size:12px; }
+    .chart-card { padding:18px; }
+    .chart-card .section-title { margin-bottom:16px; }
+    .chart-card canvas { width:100%; max-height:260px; }
+    .metric-activity { margin-top:18px; }
+    .backup-grid { align-items:start; max-width:1050px; }
+    .backup-card { display:grid; gap:12px; }
+    .backup-card .section-title { margin-bottom:3px; }
+    .backup-list { display:grid; gap:7px; max-height:380px; overflow:auto; }
+    .backup-item { display:flex; flex-direction:column; gap:3px; padding:11px 13px; border:1px solid #30445c; border-radius:9px; background:#18283c; font-size:12px; overflow-wrap:anywhere; }
+    .badge { font-size:11px; font-weight:600; padding:3px 8px; }
     .badge-grey { color:#c1cfe0; }
-    .conv-page-head { align-items:center; margin-bottom:12px; }
+    .conv-page-head { align-items:center; margin-bottom:15px; }
     .conv-page-subtitle { font-size:13px; margin-top:5px; }
     .conv-head-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-    .conv-count-badge { font-size:12px; font-weight:550; color:#bcd8ff; background:#203b5c; border-color:#3b587c; }
-    .conv-search-form { display:grid; grid-template-columns:minmax(190px,1fr) 150px 150px auto; gap:10px 12px; align-items:end; margin-bottom:14px; padding:13px 14px; flex:0 0 auto; }
+    .conv-count-badge { font-size:12px; font-weight:600; color:#bcd8ff; background:#1b304b; border-color:#385578; }
+    .conv-search-form { display:grid; grid-template-columns:minmax(190px,1fr) 148px 148px auto; gap:9px 13px; align-items:end; margin-bottom:14px; padding:14px 16px; flex:0 0 auto; }
     .conv-search-actions { display:flex; gap:7px; }
     .conv-search-help { grid-column:1 / -1; color:var(--muted); font-size:11px; }
-    .conv-layout { grid-template-columns:minmax(260px,310px) minmax(0,1fr); border-radius:12px; background:#101f31; }
-    .conv-list-col { background:#14253b; }
-    .conv-list-tools { background:transparent; max-height:50%; overflow-y:auto; flex:0 0 auto; padding:13px; }
+    .conv-layout { grid-template-columns:minmax(255px,300px) minmax(0,1fr); border-radius:16px; background:#101c2c; box-shadow:0 5px 16px #0002; }
+    .conv-list-col { background:#131f30; }
+    .conv-list-tools { background:transparent; max-height:50%; overflow-y:auto; flex:0 0 auto; padding:14px; }
     .conv-extra-filters { margin-top:10px; }
-    .conv-extra-filters summary, .conv-management summary { font-size:12px; color:#adcbed; cursor:pointer; padding:4px 0; }
-    #convBuscaGlobalResultados { min-height:0; max-height:45%; overflow:auto; flex:0 1 auto; padding:10px; border-bottom:1px solid var(--border); background:#192f49; }
+    .conv-extra-filters summary, .conv-management summary { font-size:12px; font-weight:550; color:#a9c9f1; cursor:pointer; padding:4px 0; }
+    #convBuscaGlobalResultados { min-height:0; max-height:45%; overflow:auto; flex:0 1 auto; padding:12px; border-bottom:1px solid var(--border); background:#172b41; }
     #convBuscaGlobalResultados:empty { display:none; }
     .global-result-heading { color:#c0d2e8; font-size:12px; padding:4px; }
-    .global-result { display:grid; gap:4px; width:100%; padding:9px; margin:7px 0 0; text-align:left; background:#244260; border:1px solid #456889; border-radius:8px; color:var(--text); cursor:pointer; }
-    .global-result:hover { background:#30567d; }
+    .global-result { display:grid; gap:4px; width:100%; padding:10px; margin:7px 0 0; text-align:left; background:#203b57; border:1px solid #3b5a7b; border-radius:10px; color:var(--text); cursor:pointer; }
+    .global-result:hover { background:#284b70; }
     .global-result strong { font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .global-result span, .global-result small { font-size:11px; color:#c5d6e9; overflow-wrap:anywhere; }
-    .conv-item { display:block; width:100%; text-align:left; background:transparent; border:0; border-bottom:1px solid #293c54; padding:12px; color:var(--text); }
-    .conv-item:hover { background:#1e3a57; }
-    .conv-item.active { background:#254b73; border-left:3px solid #9bc8ff; padding-left:9px; }
-    .conv-item-title { font-size:13px; font-weight:600; }
+    .conv-list-items { padding:6px; }
+    .conv-item { display:block; width:100%; text-align:left; background:transparent; border:1px solid transparent; border-bottom-color:#233348; border-radius:9px; padding:12px; color:var(--text); margin-bottom:3px; }
+    .conv-item:hover { background:#1c3049; }
+    .conv-item.active { background:#203f65; border-color:#46688e; box-shadow:inset 3px 0 0 #81b8fa; padding-left:12px; }
+    .conv-item-title { font-size:13px; font-weight:650; }
     .conv-item-meta { color:#bacce2; }
     .conv-item-date { color:#b5c9e1; }
-    .conv-msgs-col { background:#101f31; }
-    .conv-msgs-header { padding:12px 16px; background:#172b43; max-height:42%; overflow-y:auto; }
+    .conv-msgs-col { background:#0e1b2b; }
+    .conv-msgs-header { padding:14px 18px; background:#142338; max-height:42%; overflow-y:auto; }
     .conv-msgs-header > div { width:100%; min-width:0; }
     .conv-header-top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:10px 16px; }
     .conv-header-top > div { min-width:0; }
-    .conv-export-controls { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
-    .conv-export-controls .field { width:auto; max-width:100%; min-height:30px; padding:5px 8px; font-size:12px; }
-    .conv-export-controls .btn:disabled { opacity:.55; cursor:default; }
-    .conv-header-title { font-weight:600; }
-    .conv-header-sub { font-size:11px; color:#a9bed7; line-height:1.6; }
+    #convDownload { flex-shrink:0; display:inline-flex; align-items:center; gap:7px; min-height:36px; }
+    #convDownload:disabled { opacity:.55; cursor:default; }
+    .conv-export-dialog { width:min(460px,calc(100vw - 28px)); max-height:calc(100vh - 28px); overflow:auto; margin:auto; padding:26px; background:#17273b; color:var(--text); border:1px solid #45617f; border-radius:18px; box-shadow:0 20px 70px #0008; }
+    .conv-export-dialog::backdrop { background:rgba(5,13,24,.72); backdrop-filter:blur(4px); }
+    .conv-export-dialog h2 { font-size:23px; font-weight:700; margin:0 0 4px; letter-spacing:-.03em; }
+    .conv-export-dialog .export-conversation { font-size:13px; color:#b8cde5; margin:0 0 20px; overflow-wrap:anywhere; }
+    .conv-export-dialog label { display:block; font-size:12px; font-weight:600; margin-bottom:6px; color:#d5e4f3; }
+    .conv-export-dialog .export-field { margin-bottom:16px; }
+    .conv-export-dialog .export-help { font-size:12px; line-height:1.5; color:#a9bed7; margin-top:6px; overflow-wrap:anywhere; }
+    .conv-export-dialog .export-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:22px; }
+    .conv-export-dialog .export-actions .btn { min-height:38px; }
+    .conv-header-title { font-weight:650; }
+    .conv-header-sub { font-size:12px; color:#a9bed7; line-height:1.6; }
     .conv-management { margin-top:6px; }
-    .conv-msgs-toolbar { flex-wrap:wrap; align-items:end; background:#15283f; padding:10px 14px; }
+    .conv-msgs-toolbar { flex-wrap:wrap; align-items:center; background:#13243a; padding:10px 16px; }
     .conv-msgs-toolbar label { display:flex; align-items:center; flex:1 1 250px; gap:10px; }
     .conv-msgs-toolbar .field { flex:1; width:auto; min-width:120px; }
-    .conv-filter-summary { flex:0 0 auto; color:#c3d5ea; font-size:11px; padding:8px 14px; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
-    .conv-msgs-body { padding:16px 24px 24px; gap:3px; }
+    .conv-filter-summary { flex:0 0 auto; color:#afc2da; font-size:11px; padding:8px 16px; border-bottom:1px solid var(--border); background:#101e30; overflow-wrap:anywhere; }
+    .conv-msgs-body { padding:17px 26px 26px; gap:3px; background:radial-gradient(ellipse at 50% 0%,#14263b 0%,#0e1b2b 68%); }
     .msg-bubble { width:fit-content; max-width:min(760px,88%); grid-template-columns:30px minmax(0,1fr); gap:8px; align-self:flex-start; flex:0 0 auto; margin-top:10px; }
     .msg-bubble.other { align-self:flex-start; }
     .msg-bubble.own { align-self:flex-end; grid-template-columns:minmax(0,1fr) 30px; }
     .msg-bubble.own .msg-av { grid-column:2; grid-row:1; }
     .msg-bubble.own .msg-body { grid-column:1; grid-row:1; }
-    .msg-av { width:30px; height:30px; border-radius:9px; }
+    .msg-av { width:30px; height:30px; border-radius:10px; }
     .msg-bubble.continuation { margin-top:0; }
     .msg-bubble.continuation .msg-av { visibility:hidden; }
     .msg-name { display:block; font-size:12px; color:#d3e1f1; font-weight:600; padding:0 2px; }
     .msg-bubble.own .msg-name { text-align:right; }
-    .msg-text { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:6px 12px; padding:8px 11px; white-space:normal; border-radius:12px; font-size:14px; line-height:1.5; }
+    .msg-text { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:6px 12px; padding:9px 12px; white-space:normal; border-radius:13px; font-size:14px; line-height:1.55; box-shadow:0 3px 9px #0001; }
     .msg-content { white-space:pre-wrap; overflow-wrap:anywhere; min-width:0; }
     .msg-time { color:#a9bed7; font-size:11px; font-weight:400; }
-    .msg-bubble.other .msg-text { background:#1d334c; border:1px solid #35516f; border-top-left-radius:4px; }
-    .msg-bubble.own .msg-text { background:#23476e; border:1px solid #426b95; border-top-right-radius:4px; color:#edf5ff; }
+    .msg-bubble.other .msg-text { background:#1b3149; border:1px solid #344d69; border-top-left-radius:4px; }
+    .msg-bubble.own .msg-text { background:#254c78; border:1px solid #426c9a; border-top-right-radius:4px; color:#edf5ff; }
+    .msg-bubble.continuation .msg-text { border-radius:13px; }
     .msg-bubble.deleted { opacity:1; }
     .msg-bubble.deleted .msg-text { background:#352333; border:1px dashed #995b72; color:#ffc3cf; }
     .msg-deletion-note { color:#eab6c5; font-size:11px; line-height:1.5; padding:0 2px; }
     .conv-day-divider { align-self:stretch; display:flex; align-items:center; gap:14px; color:#c8d9ed; font-size:11px; margin:12px 0 4px; flex:0 0 auto; }
     .conv-day-divider::before, .conv-day-divider::after { content:''; height:1px; flex:1; background:#293e56; }
-    .conv-day-divider span { background:#243c56; padding:5px 12px; border:1px solid #38536f; border-radius:99px; }
+    .conv-day-divider span { background:#1b3048; padding:5px 12px; border:1px solid #38536f; border-radius:99px; font-weight:550; }
     .conv-header-title { flex-wrap:wrap; }
-    .conv-participant { border:1px solid #426b95; border-radius:6px; padding:3px 7px; font-size:13px; overflow-wrap:anywhere; }
-    .conv-participant.side-a { background:#23476e; color:#edf5ff; }
-    .conv-participant.side-b { background:#1d334c; border-color:#35516f; }
+    .conv-participant { border:1px solid #426b95; border-radius:8px; padding:4px 8px; font-size:13px; overflow-wrap:anywhere; }
+    .conv-participant.side-a { background:#254c78; color:#edf5ff; }
+    .conv-participant.side-b { background:#1b3149; border-color:#35516f; }
     .conv-participant-separator { font-size:14px; color:#9fb5d0; }
     #convReadingToggle:disabled { opacity:.45; cursor:default; }
     #convReadingToggle[aria-pressed="true"] { background:#315f91; border-color:#71a5df; }
     .conv-reading .conv-search-form, .conv-reading .conv-list-col { display:none; }
     .conv-reading .conv-layout { grid-template-columns:minmax(0,1fr); }
-    .conv-msgs-footer { background:#172b43; flex-wrap:wrap; }
+    .conv-msgs-footer { background:#142338; padding:9px 13px; flex-wrap:wrap; }
     .conv-page-range { margin-right:auto; font-size:11px; color:#b8cde5; font-variant-numeric:tabular-nums; }
     .conv-page-jump, .conv-page-jump label { display:flex; align-items:center; gap:6px; margin:0; font-size:12px; color:#c9daee; }
     .conv-page-jump .field { width:62px; min-width:0; height:30px; padding:4px 6px; font-variant-numeric:tabular-nums; }
-    .pag-btn { min-height:30px; color:#c9daee; }
-    .conv-empty { color:#bbcee5; font-size:13px; }
+    .pag-btn { min-height:32px; color:#c9daee; }
+    .conv-empty { color:#bbcee5; font-size:13px; padding:20px 24px; }
+    #listaUsuarios .conv-empty, .conv-list-items .conv-empty { margin:14px; max-width:none; }
+    .search-hit { background:#ffd16b; color:#31220c; border-radius:3px; padding:0 1px; }
+    .admin-file-link { display:inline-block; max-width:100%; color:#c6dfff; font-size:13px; font-weight:600; white-space:normal; overflow-wrap:anywhere; }
     #toast { max-width:min(540px,calc(100vw - 32px)); color:var(--text); overflow-wrap:anywhere; }
     @media (max-width:1200px) {
       .conv-search-form { grid-template-columns:minmax(180px,1fr) 140px 140px; }
@@ -327,11 +390,12 @@
       .content { padding:18px; }
     }
     @media (max-width:980px) {
-      .topbar { flex-wrap:wrap; padding:10px 14px; min-height:62px; height:auto; }
+      .topbar { flex:0 0 auto; flex-wrap:wrap; gap:8px; padding:10px 14px; min-height:62px; height:auto; }
       .topbar-brand span { display:none; }
-      .sidebar { width:100%; padding:8px; flex-direction:row; overflow-x:auto; gap:5px; }
+      .sidebar { width:100%; padding:8px 10px; flex-direction:row; overflow-x:auto; gap:5px; scrollbar-width:thin; }
       .sidebar-section { display:none; }
-      .tab-btn { width:auto; white-space:nowrap; flex-shrink:0; }
+      .tab-btn { width:auto; white-space:nowrap; flex-shrink:0; min-height:40px; }
+      .tab-btn .icon { width:24px; height:24px; }
       #appScreen { height:auto; min-height:100dvh; overflow:visible; }
       .content { overflow:visible; }
       #panel-conversas.active { min-height:0; height:auto; }
@@ -346,16 +410,28 @@
     }
     @media (max-width:600px) {
       .topbar-user { display:none; }
+      .topbar-brand { font-size:12px; gap:7px; }
+      .topbar-brand::before { width:28px; height:28px; }
+      .btn-back, .btn-logout { font-size:11px; padding-inline:8px; }
       .content { padding:14px 10px; }
+      .panel-title { font-size:24px; }
+      .admin-card { padding:15px; }
+      .admin-two-col, .form-grid { grid-template-columns:minmax(0,1fr); }
+      .user-summary { gap:7px; }
+      .user-summary span { padding:10px 8px; font-size:10px; overflow-wrap:anywhere; }
+      .user-summary strong { font-size:21px; }
       .conv-search-form { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
       .search-text-label { grid-column:1 / -1; }
       .conv-search-actions { flex-wrap:wrap; }
       .user-create { grid-template-columns:minmax(0,1fr); }
+      .user-tools label:first-child { flex:1 1 100%; }
       #usuariosContagem { margin-left:0; }
       .msg-name { flex-wrap:wrap; gap:2px; }
       .conv-msgs-toolbar label { display:grid; }
       .conv-msgs-toolbar .field { width:100%; }
       #listaUsuarios .data-table { min-width:660px; }
+      .kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+      .kpi-card { padding:12px; }
       .conv-msgs-footer { gap:4px; }
       .conv-page-range { flex-basis:100%; text-align:center; margin:0 0 4px; }
       .conv-msgs-body { padding:12px 10px 20px; }
@@ -369,7 +445,7 @@
 <!-- LOGIN -->
 <div id="loginScreen">
   <div class="login-card">
-    <h1>⚙ Painel Admin</h1>
+    <h1>Administração</h1>
     <p>Chat Interno — Cartório Dias de Castro</p>
     <form id="adminLoginForm" style="display:flex;flex-direction:column;gap:10px;">
       <label for="loginEmail">E-mail</label>
@@ -394,19 +470,19 @@
 
   <div class="main">
     <!-- Sidebar -->
-    <nav class="sidebar">
+    <nav class="sidebar" aria-label="Seções administrativas">
       <div class="sidebar-section">Gestão</div>
-      <button class="tab-btn active" onclick="abrirPanel('usuarios')" id="tab-usuarios"><span class="icon">👥</span> Usuários</button>
-      <button class="tab-btn" onclick="abrirPanel('conversas')" id="tab-conversas"><span class="icon">💬</span> Conversas</button>
-      <button class="tab-btn" onclick="abrirPanel('grupos')" id="tab-grupos"><span class="icon">#</span> Grupos</button>
-      <button class="tab-btn" onclick="abrirPanel('avisos')" id="tab-avisos"><span class="icon">📌</span> Avisos</button>
+      <button class="tab-btn active" onclick="abrirPanel('usuarios')" id="tab-usuarios" aria-current="page"><span class="icon" aria-hidden="true">👥</span> Usuários</button>
+      <button class="tab-btn" onclick="abrirPanel('conversas')" id="tab-conversas"><span class="icon" aria-hidden="true">💬</span> Conversas</button>
+      <button class="tab-btn" onclick="abrirPanel('grupos')" id="tab-grupos"><span class="icon" aria-hidden="true">#</span> Grupos</button>
+      <button class="tab-btn" onclick="abrirPanel('avisos')" id="tab-avisos"><span class="icon" aria-hidden="true">📌</span> Avisos</button>
       <div class="sidebar-section">Conteúdo</div>
-      <button class="tab-btn" onclick="abrirPanel('templates')" id="tab-templates"><span class="icon">⚡</span> Templates</button>
-      <button class="tab-btn" onclick="abrirPanel('apagadas')" id="tab-apagadas"><span class="icon">🗑</span> Apagadas</button>
+      <button class="tab-btn" onclick="abrirPanel('templates')" id="tab-templates"><span class="icon" aria-hidden="true">⚡</span> Templates</button>
+      <button class="tab-btn" onclick="abrirPanel('apagadas')" id="tab-apagadas"><span class="icon" aria-hidden="true">🗑</span> Apagadas</button>
       <div class="sidebar-section">Sistema</div>
-      <button class="tab-btn" onclick="abrirPanel('metricas')" id="tab-metricas"><span class="icon">📊</span> Métricas</button>
-      <button class="tab-btn" onclick="abrirPanel('auditoria')" id="tab-auditoria"><span class="icon">🔍</span> Auditoria</button>
-      <button class="tab-btn" onclick="abrirPanel('backups')" id="tab-backups"><span class="icon">💾</span> Backups</button>
+      <button class="tab-btn" onclick="abrirPanel('metricas')" id="tab-metricas"><span class="icon" aria-hidden="true">📊</span> Métricas</button>
+      <button class="tab-btn" onclick="abrirPanel('auditoria')" id="tab-auditoria"><span class="icon" aria-hidden="true">🔍</span> Auditoria</button>
+      <button class="tab-btn" onclick="abrirPanel('backups')" id="tab-backups"><span class="icon" aria-hidden="true">💾</span> Backups</button>
     </nav>
 
     <!-- Content -->
@@ -414,10 +490,11 @@
 
       <!-- USUÁRIOS -->
       <div class="panel active" id="panel-usuarios">
-        <div class="panel-title">Usuários</div>
+        <h1 class="panel-title">Usuários</h1>
         <p class="panel-description">Gerencie os acessos e mantenha os dados da equipe atualizados.</p>
         <div class="user-summary" id="usuariosResumo"></div>
         <div class="admin-card user-create">
+          <h2 class="section-title">Cadastrar usuário</h2>
           <label>Nome<input class="field" id="novoNome" placeholder="Nome do colaborador" /></label>
           <label>E-mail<input class="field" id="novoEmail" type="email" placeholder="E-mail de acesso" /></label>
           <button class="btn btn-primary" onclick="cadastrarUsuario()">Cadastrar usuário</button>
@@ -427,14 +504,14 @@
           <label>Status<select class="field" id="usuarioStatus" onchange="renderUsuarios()"><option value="todos">Todos</option><option value="ativos">Ativos</option><option value="inativos">Inativos</option></select></label>
           <span id="usuariosContagem" role="status"></span>
         </div>
-        <div id="listaUsuarios"><p style="color:var(--muted);">Carregando...</p></div>
+        <div id="listaUsuarios" class="admin-table-shell"><p style="color:var(--muted);">Carregando...</p></div>
       </div>
 
       <!-- CONVERSAS -->
       <div class="panel" id="panel-conversas">
         <div class="conv-page-head">
           <div>
-            <div class="panel-title">Conversas</div>
+            <h1 class="panel-title">Conversas</h1>
             <div class="conv-page-subtitle">Pesquise mensagens por texto ou período, em todas as conversas ou em uma conversa específica.</div>
           </div>
           <div class="conv-head-actions"><div class="conv-count-badge" id="convCountBadge">Carregando conversas</div><button class="btn btn-secondary btn-sm" onclick="carregarConversas()">Atualizar lista</button><button class="btn btn-secondary btn-sm" id="convReadingToggle" type="button" onclick="alternarModoLeitura()" aria-pressed="false" disabled>Modo leitura</button></div>
@@ -444,7 +521,7 @@
           <label>Data inicial<input class="field" type="date" id="convDataInicio" /></label>
           <label>Data final<input class="field" type="date" id="convDataFim" /></label>
           <div class="conv-search-actions"><button class="btn btn-primary" type="submit">Buscar em todas</button><button class="btn btn-secondary" type="button" onclick="limparBuscaConversas()">Limpar</button></div>
-          <div class="conv-search-help">Datas no horário de Brasília, incluindo o dia final inteiro. Você também pode pesquisar só por data.</div>
+          <div class="conv-search-help">A busca ignora acentos e maiúsculas. Você também pode pesquisar só por data (horário de Brasília, incluindo o dia final).</div>
         </form>
         <div class="conv-layout">
           <div class="conv-list-col">
@@ -499,106 +576,118 @@
 
       <!-- GRUPOS -->
       <div class="panel" id="panel-grupos">
-        <div class="panel-title">Grupos</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:520px;margin-bottom:10px;">
-          <input class="field" id="grupoNome" placeholder="Nome do grupo" />
-          <input class="field" id="grupoDesc" placeholder="Descrição" />
+        <h1 class="panel-title">Grupos</h1>
+        <p class="panel-description">Crie grupos e acompanhe os integrantes da equipe.</p>
+        <div class="admin-card admin-form-card">
+          <h2 class="section-title">Novo grupo</h2>
+          <div class="form-grid">
+            <label>Nome do grupo<input class="field" id="grupoNome" placeholder="Nome do grupo" /></label>
+            <label>Descrição<input class="field" id="grupoDesc" placeholder="Descrição do grupo" /></label>
+          </div>
+          <div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Membros</div>
+            <div id="grupoMembrosCheck" role="group" aria-label="Membros do grupo"></div>
+          </div>
+          <div class="form-actions"><button class="btn btn-primary" onclick="criarGrupo()">Criar grupo</button></div>
         </div>
-        <div style="margin-bottom:10px;">
-          <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:6px;">Membros</label>
-          <div id="grupoMembrosCheck" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
-        </div>
-        <button class="btn btn-primary btn-sm" onclick="criarGrupo()" style="margin-bottom:22px;">Criar grupo</button>
-        <div id="listaGrupos"><p style="color:var(--muted);">Carregando...</p></div>
+        <div id="listaGrupos" class="admin-table-shell"><p style="color:var(--muted);">Carregando...</p></div>
       </div>
 
       <!-- AVISOS -->
       <div class="panel" id="panel-avisos">
-        <div class="panel-title">Avisos de Grupo</div>
-        <div style="max-width:520px;display:flex;flex-direction:column;gap:10px;">
-          <div>
-            <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px;">Grupo</label>
+        <h1 class="panel-title">Avisos de Grupo</h1>
+        <p class="panel-description">Defina ou retire o aviso fixado de um grupo.</p>
+        <div class="admin-card admin-form-card">
+          <label>Grupo
             <select class="field" id="avisoGrupoSel"></select>
-          </div>
-          <div>
-            <label style="font-size:12px;color:var(--muted);display:block;margin-bottom:5px;">Aviso</label>
+          </label>
+          <label>Aviso
             <textarea class="field" id="avisoTexto" rows="3" placeholder="Texto do aviso fixado..."></textarea>
-          </div>
-          <div style="display:flex;gap:8px;">
-            <button class="btn btn-primary btn-sm" onclick="salvarAviso()">Salvar aviso</button>
-            <button class="btn btn-secondary btn-sm" onclick="limparAviso()">Limpar aviso</button>
+          </label>
+          <div class="form-actions">
+            <button class="btn btn-primary" onclick="salvarAviso()">Salvar aviso</button>
+            <button class="btn btn-secondary" onclick="limparAviso()">Limpar aviso</button>
           </div>
         </div>
       </div>
 
       <!-- TEMPLATES -->
       <div class="panel" id="panel-templates">
-        <div class="panel-title">Templates de Resposta</div>
-        <div style="max-width:520px;display:flex;flex-direction:column;gap:10px;margin-bottom:22px;">
-          <input class="field" id="tplNome" placeholder="Nome do template (ex: Bom dia)" />
-          <textarea class="field" id="tplTexto" rows="3" placeholder="Texto do template..."></textarea>
-          <button class="btn btn-primary btn-sm" onclick="criarTemplate()" style="align-self:flex-start;">Adicionar template</button>
+        <h1 class="panel-title">Templates de Resposta</h1>
+        <p class="panel-description">Gerencie os modelos de mensagem disponíveis para a equipe.</p>
+        <div class="admin-card admin-form-card">
+          <h2 class="section-title">Novo template</h2>
+          <label>Nome<input class="field" id="tplNome" placeholder="Ex.: Bom dia" /></label>
+          <label>Texto do template<textarea class="field" id="tplTexto" rows="3" placeholder="Texto do template..."></textarea></label>
+          <div class="form-actions"><button class="btn btn-primary" onclick="criarTemplate()">Adicionar template</button></div>
         </div>
-        <div id="listaTemplates"></div>
+        <div class="admin-table-shell" id="listaTemplates"></div>
       </div>
 
       <!-- APAGADAS -->
       <div class="panel" id="panel-apagadas">
-        <div class="panel-title">Mensagens Apagadas</div>
-        <button class="btn btn-secondary btn-sm" onclick="carregarApagadas()" style="margin-bottom:16px;">Atualizar</button>
-        <div id="listaApagadas"><p style="color:var(--muted);">Clique em Atualizar para carregar.</p></div>
+        <div class="admin-section-head">
+          <div><h1 class="panel-title">Mensagens Apagadas</h1><p class="panel-description">Consulte os registros de mensagens removidas.</p></div>
+          <button class="btn btn-secondary" onclick="carregarApagadas()">Atualizar</button>
+        </div>
+        <div id="listaApagadas" class="admin-table-shell"><p style="color:var(--muted);">Clique em Atualizar para carregar.</p></div>
       </div>
 
       <!-- MÉTRICAS -->
       <div class="panel" id="panel-metricas">
-        <div class="panel-title">Métricas de Uso</div>
-        <button class="btn btn-secondary btn-sm" onclick="carregarMetricas()" style="margin-bottom:18px;">Atualizar métricas</button>
-        <div class="kpi-grid" id="metricasKPI"></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;max-width:900px;">
-          <div><canvas id="chartDia" style="max-height:220px;"></canvas></div>
-          <div><canvas id="chartUsr" style="max-height:220px;"></canvas></div>
+        <div class="admin-section-head">
+          <div><h1 class="panel-title">Métricas de Uso</h1><p class="panel-description">Acompanhe as conversas, as mensagens e a atividade da equipe.</p></div>
+          <button class="btn btn-secondary" onclick="carregarMetricas()">Atualizar métricas</button>
         </div>
-        <div style="margin-top:24px;max-width:1100px;">
-          <div class="panel-title" style="font-size:15px;margin-bottom:6px;">Atividade estimada por usuário</div>
+        <div class="kpi-grid" id="metricasKPI"></div>
+        <div class="admin-two-col">
+          <div class="admin-card chart-card"><h2 class="section-title">Mensagens por dia</h2><canvas id="chartDia" aria-label="Gráfico de mensagens por dia"></canvas></div>
+          <div class="admin-card chart-card"><h2 class="section-title">Usuários com mais mensagens</h2><canvas id="chartUsr" aria-label="Gráfico de mensagens por usuário"></canvas></div>
+        </div>
+        <div class="metric-activity">
+          <h2 class="section-title" style="margin-bottom:6px;">Atividade estimada por usuário</h2>
           <p style="color:var(--muted);font-size:12px;margin:0 0 12px;">Últimos 14 dias. Um bloco ativo considera mensagens com intervalo máximo de 15 minutos; pausas maiores iniciam outro bloco. O tempo não representa jornada de trabalho.</p>
-          <div id="metricasAtividade"><p style="color:var(--muted);">Carregando...</p></div>
+          <div id="metricasAtividade" class="admin-table-shell"><p style="color:var(--muted);">Carregando...</p></div>
         </div>
       </div>
 
       <!-- AUDITORIA -->
       <div class="panel" id="panel-auditoria">
-        <div class="panel-title">Auditoria de Mensagens</div>
-        <div style="display:flex;gap:10px;margin-bottom:16px;align-items:center;">
-          <select class="field" id="auditoriaFiltro" style="width:auto;">
+        <h1 class="panel-title">Auditoria de Mensagens</h1>
+        <p class="panel-description">Consulte as ações registradas no sistema.</p>
+        <div class="user-tools">
+          <label style="flex:0 1 230px;">Ação<select class="field" id="auditoriaFiltro">
             <option value="">Todas as ações</option>
             <option value="enviada">Enviada</option>
             <option value="apagada">Apagada</option>
             <option value="encaminhada">Encaminhada</option>
             <option value="editada">Editada</option>
-          </select>
-          <button class="btn btn-secondary btn-sm" onclick="carregarAuditoria()">Atualizar</button>
+          </select></label>
+          <button class="btn btn-secondary" onclick="carregarAuditoria()">Atualizar</button>
         </div>
-        <div id="listaAuditoria" style="max-height:calc(100vh - 280px);overflow-y:auto;"></div>
+        <div id="listaAuditoria" class="admin-table-shell" style="max-height:70vh;"></div>
       </div>
 
       <!-- BACKUPS -->
       <div class="panel" id="panel-backups">
-        <div class="panel-title">Backups</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;max-width:760px;">
-          <div>
-            <h4 style="margin-bottom:14px;font-size:14px;">Backup manual</h4>
-            <input class="field" id="backupNome" placeholder="Nome do backup" style="margin-bottom:10px;" />
-            <button class="btn btn-primary btn-sm" onclick="gerarBackup()">Gerar backup agora</button>
-            <div id="listaBackups" style="margin-top:16px;display:flex;flex-direction:column;gap:8px;"></div>
+        <h1 class="panel-title">Backups</h1>
+        <p class="panel-description">Gere cópias de segurança e configure o agendamento diário.</p>
+        <div class="admin-two-col backup-grid">
+          <div class="admin-card backup-card">
+            <h2 class="section-title">Backup manual</h2>
+            <label>Nome do backup<input class="field" id="backupNome" placeholder="Nome do backup" /></label>
+            <div class="form-actions"><button class="btn btn-primary" onclick="gerarBackup()">Gerar backup agora</button></div>
+            <h3 class="section-title" style="margin-top:8px;">Histórico de backups</h3>
+            <div id="listaBackups" class="backup-list"></div>
           </div>
-          <div>
-            <h4 style="margin-bottom:14px;font-size:14px;">Backup automático</h4>
-            <div style="display:flex;flex-direction:column;gap:10px;">
+          <div class="admin-card backup-card">
+            <h2 class="section-title">Backup automático</h2>
+            <div style="display:flex;flex-direction:column;gap:12px;">
               <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
                 <input type="checkbox" id="backupAuto" /> Ativar backup diário
               </label>
-              <input class="field" id="backupHorario" type="time" value="18:00" />
-              <button class="btn btn-secondary btn-sm" onclick="salvarAgendamento()">Salvar agendamento</button>
+              <label>Horário<input class="field" id="backupHorario" type="time" value="18:00" /></label>
+              <div class="form-actions"><button class="btn btn-primary" onclick="salvarAgendamento()">Salvar agendamento</button></div>
               <div id="backupAutoStatus" style="font-size:12px;color:var(--muted);"></div>
             </div>
           </div>
@@ -608,6 +697,31 @@
     </div><!-- /content -->
   </div><!-- /main -->
 </div><!-- /appScreen -->
+
+<dialog class="conv-export-dialog" id="convExportDialog" aria-labelledby="convExportTitle">
+  <form onsubmit="event.preventDefault(); exportarConversa()">
+    <h2 id="convExportTitle">Baixar conversa</h2>
+    <p class="export-conversation" id="convExportName"></p>
+    <div class="export-field">
+      <label for="convExportScope">Mensagens</label>
+      <select class="field" id="convExportScope" onchange="atualizarDetalhesExportacao()"></select>
+      <div class="export-help" id="convExportDetails"></div>
+    </div>
+    <div class="export-field">
+      <label for="convExportFormat">Formato do arquivo</label>
+      <select class="field" id="convExportFormat">
+        <option value="pdf">PDF (.pdf) — visual da conversa</option>
+        <option value="txt">Texto (.txt)</option>
+        <option value="csv">Planilha (.csv)</option>
+      </select>
+      <div class="export-help">Os anexos aparecem identificados pelo nome do arquivo.</div>
+    </div>
+    <div class="export-actions">
+      <button class="btn btn-secondary" type="button" onclick="document.getElementById('convExportDialog').close()">Cancelar</button>
+      <button class="btn btn-primary" type="submit">Baixar arquivo</button>
+    </div>
+  </form>
+</dialog>
 
 <div id="toast"></div>
 
@@ -733,9 +847,12 @@ function iniciarApp() {
 // ── Tabs ───────────────────────────────────────────────────────────────────
 function abrirPanel(name) {
   document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
-  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach((b) => { b.classList.remove('active'); b.removeAttribute('aria-current'); });
   document.getElementById('panel-' + name)?.classList.add('active');
-  document.getElementById('tab-' + name)?.classList.add('active');
+  const tab = document.getElementById('tab-' + name);
+  tab?.classList.add('active');
+  tab?.setAttribute('aria-current','page');
+  document.querySelector('.content')?.scrollTo({ top:0 });
   if (name === 'metricas')  carregarMetricas();
   if (name === 'auditoria') carregarAuditoria();
   if (name === 'apagadas')  carregarApagadas();
@@ -764,7 +881,33 @@ function gradient(n) {
 const ADMIN_TIMEZONE = 'America/Sao_Paulo';
 function fmtDate(s) { return s ? new Date(s).toLocaleString('pt-BR', { timeZone:ADMIN_TIMEZONE, day:'2-digit', month:'2-digit', year:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—'; }
 function fmtDay(s) { return s ? new Date(s).toLocaleDateString('pt-BR', { timeZone:ADMIN_TIMEZONE }) : 'sem data'; }
-function normalizarBusca(texto) { return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
+function normalizarCaracteresBusca(texto) { return String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+function normalizarBusca(texto) { return normalizarCaracteresBusca(texto).trim(); }
+function realcarBusca(texto, busca) {
+  const original = String(texto || '');
+  const termo = normalizarBusca(busca);
+  if (!termo) return esc(original);
+  let normalizado = '';
+  const intervalos = [];
+  for (const trecho of original.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) {
+    const valor = normalizarCaracteresBusca(trecho[0]);
+    normalizado += valor;
+    for (let i = 0; i < valor.length; i++) intervalos.push([trecho.index, trecho.index + trecho[0].length]);
+  }
+  let resultado = '';
+  let fimAnterior = 0;
+  let posicao = normalizado.indexOf(termo);
+  while (posicao >= 0) {
+    const inicio = intervalos[posicao][0];
+    const fim = intervalos[posicao + termo.length - 1][1];
+    if (inicio >= fimAnterior) {
+      resultado += esc(original.slice(fimAnterior, inicio)) + `<mark class="search-hit">${esc(original.slice(inicio, fim))}</mark>`;
+      fimAnterior = fim;
+    }
+    posicao = normalizado.indexOf(termo, posicao + termo.length);
+  }
+  return resultado + esc(original.slice(fimAnterior));
+}
 
 // ── USUÁRIOS ───────────────────────────────────────────────────────────────
 let _usuarios = [];
@@ -776,7 +919,7 @@ async function carregarUsuarios() {
     renderUsuarios();
     // também preenche membros grupo
     const mc = document.getElementById('grupoMembrosCheck');
-    if (mc) mc.innerHTML = _usuarios.filter(u=>u.ativo).map(u=>`<label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;"><input type="checkbox" value="${u.id}" name="membro" /> ${esc(u.nome)}</label>`).join('');
+    if (mc) mc.innerHTML = _usuarios.filter(u=>u.ativo).map(u=>`<label><input type="checkbox" value="${u.id}" name="membro" /> ${esc(u.nome)}</label>`).join('');
   } catch { el.innerHTML = '<p style="color:var(--danger);">Erro ao carregar.</p>'; }
 }
 function renderUsuarios() {
@@ -791,14 +934,14 @@ function renderUsuarios() {
   el.innerHTML = `<table class="data-table">
     <thead><tr><th>Nome</th><th>E-mail</th><th>Admin</th><th>Status</th><th>Ação</th></tr></thead>
     <tbody>${visiveis.map(u=>`<tr>
-      <td><span>${esc(u.nome)}</span> <button class="btn btn-secondary btn-sm" type="button" title="Editar nome" aria-label="Editar nome de ${esc(u.nome)}" onclick="editarNomeUsuario(${u.id})">✎</button></td>
-      <td style="color:var(--muted);">${esc(u.email)}</td>
+      <td><div class="user-cell"><span class="user-avatar" aria-hidden="true">${esc(initials(u.nome))}</span><span class="user-name">${realcarBusca(u.nome,q)}</span><button class="btn btn-secondary btn-sm user-edit" type="button" title="Editar nome" aria-label="Editar nome de ${esc(u.nome)}" onclick="editarNomeUsuario(${u.id})">✎</button></div></td>
+      <td style="color:var(--muted);">${realcarBusca(u.email,q)}</td>
       <td>${u.admin ? '<span class="badge badge-amber">Sim</span>' : '<span class="badge badge-grey">Não</span>'}</td>
       <td>${u.ativo ? '<span class="badge badge-green">Ativo</span>' : '<span class="badge badge-red">Inativo</span>'}</td>
-      <td style="display:flex;gap:6px;">
+      <td><div class="user-actions">
         <button class="btn btn-secondary btn-sm" onclick="redefinirSenha(${u.id})">Senha</button>
         ${u.admin ? '' : `<button class="btn ${u.ativo?'btn-danger':'btn-secondary'} btn-sm" onclick="toggleUsuario(${u.id},${u.ativo})">${u.ativo?'Desativar':'Ativar'}</button>`}
-      </td>
+      </div></td>
     </tr>`).join('')}
     </tbody></table>`;
 }
@@ -846,7 +989,7 @@ async function toggleUsuario(id, ativo) {
 }
 
 // ── CONVERSAS ──────────────────────────────────────────────────────────────
-const _conv = { lista: [], filtrada: [], sel: null, pagina: 1, porPag: 60, total: 0, busca: '', inicio: '', fim: '', buscaResultados: [], globalBusca: null, requestId: 0, globalRequestId: 0, exportando: false };
+const _conv = { lista: [], filtrada: [], sel: null, pagina: 1, porPag: 60, total: 0, busca: '', inicio: '', fim: '', buscaResultados: [], globalBusca: null, requestId: 0, globalRequestId: 0, exportando: false, exportacao: null };
 
 function alternarModoLeitura() {
   if (!_conv.sel) return;
@@ -916,7 +1059,7 @@ async function buscarConversasGlobal() {
   _conv.buscaResultados = d.resultados || [];
   _conv.globalBusca = { busca: q, ...datas };
   registrarEventoAdmin('busca_conversas', `${q || '(por data)'} · ${rotuloPeriodo(datas.inicio, datas.fim)}`);
-  box.innerHTML = `<div class="global-result-heading">${d.total || 0} conversa(s) · ${esc(rotuloPeriodo(datas.inicio, datas.fim))}${d.total > 50 ? ' · exibindo as primeiras 50' : ''}</div>` + (_conv.buscaResultados.length ? _conv.buscaResultados.map((item, i) => `<button class="global-result" type="button" onclick="abrirResultadoBusca(${i})"><strong>${esc(item.titulo)}</strong><span>${item.ocorrencias} ocorrência(s) · ${esc(fmtDay(item.amostras?.[0]?.data))}</span><small>${esc(item.amostras?.[0]?.trecho || '')}</small></button>`).join('') : '<div class="global-result-heading">Nenhuma mensagem encontrada. Tente outro texto ou período.</div>');
+  box.innerHTML = `<div class="global-result-heading">${d.total || 0} conversa(s) · ${esc(rotuloPeriodo(datas.inicio, datas.fim))}${d.total > 50 ? ' · exibindo as primeiras 50' : ''}</div>` + (_conv.buscaResultados.length ? _conv.buscaResultados.map((item, i) => `<button class="global-result" type="button" onclick="abrirResultadoBusca(${i})"><strong>${esc(item.titulo)}</strong><span>${item.ocorrencias} ocorrência(s) · ${esc(fmtDay(item.amostras?.[0]?.data))}</span><small>${realcarBusca(item.amostras?.[0]?.trecho || '',q)}</small></button>`).join('') : '<div class="global-result-heading">Nenhuma mensagem encontrada. Tente outro texto ou período.</div>');
   } catch (err) {
     if (requestId === _conv.globalRequestId) box.innerHTML = `<div class="global-result-heading" role="alert">${esc(err.message || 'Não foi possível buscar. Tente novamente.')}</div>`;
   }
@@ -983,6 +1126,7 @@ function atualizarResumoConversas() {
 
 function renderConvLista() {
   const el = document.getElementById('convLista');
+  const busca = document.getElementById('convFiltro').value;
   if (!_conv.filtrada.length) {
     el.innerHTML = '<div class="conv-empty">Nenhuma conversa encontrada.</div>';
     return;
@@ -999,13 +1143,13 @@ function renderConvLista() {
     const preview = String(c.ultima_preview || '').trim();
     const statusLabel = { pendente: 'pendente', aguardando: 'aguardando', urgente: 'urgente', resolvido: 'resolvido' }[c.status];
     return `<button type="button" class="conv-item ${ativo ? 'active' : ''}" onclick="selecionarConv(${i})" title="${esc(c._label)}" aria-pressed="${Boolean(ativo)}">
-      <div class="conv-item-title">${c.favorito ? '★ ' : ''}${esc(c._label)}</div>
+      <div class="conv-item-title">${c.favorito ? '★ ' : ''}${realcarBusca(c._label,busca)}</div>
       ${preview ? `<div style="font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px;">${esc(preview)}</div>` : ''}
       <div class="conv-item-meta">
         <span class="badge ${c.tipo === 'privado' ? 'badge-blue' : 'badge-purple'}">${tipoLabel}</span>
         <span>${total.toLocaleString('pt-BR')} msg${total !== 1 ? 's' : ''}</span>
         ${apagadas ? `<span class="badge badge-red">${apagadas} apagada${apagadas !== 1 ? 's' : ''}</span>` : ''}
-        ${(c.etiquetas || []).slice(0, 2).map(tag => `<span class="badge badge-amber">${esc(tag)}</span>`).join('')}
+        ${(c.etiquetas || []).slice(0, 2).map(tag => `<span class="badge badge-amber">${realcarBusca(tag,busca)}</span>`).join('')}
         ${statusLabel ? `<span class="badge ${c.status === 'urgente' ? 'badge-red' : c.status === 'resolvido' ? 'badge-green' : 'badge-amber'}">${statusLabel}</span>` : ''}
         <span class="conv-item-date">${data}</span>
       </div>
@@ -1052,7 +1196,6 @@ async function carregarMsgsConv() {
     const { mensagens, total } = data;
     _conv.total = Number(total || 0);
     const tipoLabel = s.tipo === 'privado' ? 'privado' : 'grupo';
-    const temFiltros = Boolean(_conv.busca || _conv.inicio || _conv.fim);
     document.getElementById('convHeader').innerHTML = `<div>
       <div class="conv-header-top"><div>
       <div class="conv-header-title">
@@ -1061,17 +1204,8 @@ async function carregarMsgsConv() {
       </div>
       <div class="conv-header-sub">${s.totalResumo} mensagens no histórico${s.apagadas ? ` · ${s.apagadas} apagadas` : ''} · última atividade: ${fmtDate(s.ultimaEm)}</div>
       </div>
-      <form class="conv-export-controls" onsubmit="event.preventDefault(); exportarConversa()" aria-label="Exportar conversa">
-        <select class="field" id="convExportScope" aria-label="Mensagens para exportar">
-          ${temFiltros ? `<option value="resultados">Resultados da busca (${_conv.total.toLocaleString('pt-BR')})</option>` : ''}
-          <option value="historico">Histórico completo</option>
-        </select>
-        <select class="field" id="convExportFormat" aria-label="Formato do arquivo">
-          <option value="txt">Texto (.txt)</option>
-          <option value="csv">Planilha (.csv)</option>
-        </select>
-        <button class="btn btn-primary btn-sm" type="submit" id="convDownload" data-request-id="${requestId}" ${_conv.exportando ? 'disabled' : ''}>${_conv.exportando ? 'Preparando…' : 'Baixar conversa'}</button>
-      </form></div>
+      <button class="btn btn-primary btn-sm" type="button" id="convDownload" onclick="abrirExportacaoConv()" data-request-id="${requestId}" ${_conv.exportando ? 'disabled' : ''}><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg><span>${_conv.exportando ? 'Preparando…' : 'Baixar conversa'}</span></button>
+      </div>
       <details class="conv-management"><summary>Favoritos e etiquetas</summary>
       <div style="display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;">
         <button class="btn btn-secondary btn-sm" onclick="alternarFavoritoConv()">${s.favorito ? '★ Favorita' : '☆ Favoritar'}</button>
@@ -1152,17 +1286,42 @@ async function salvarEtiquetasConv() {
   }
 }
 
-async function exportarConversa() {
+function abrirExportacaoConv() {
   const s = _conv.sel;
   const button = document.getElementById('convDownload');
   if (!s || !button || button.disabled || _conv.exportando) return;
+  const { busca, inicio, fim, total } = _conv;
+  _conv.exportacao = { conversa: s, busca, inicio, fim, total };
+  const select = document.getElementById('convExportScope');
+  select.replaceChildren();
+  if (busca || inicio || fim) select.add(new Option(`Resultados da busca (${total.toLocaleString('pt-BR')} mensagens)`, 'resultados'));
+  select.add(new Option(`Histórico completo (${Number(s.totalResumo).toLocaleString('pt-BR')} mensagens)`, 'historico'));
+  document.getElementById('convExportName').textContent = s.titulo;
+  document.getElementById('convExportFormat').value = 'pdf';
+  atualizarDetalhesExportacao();
+  document.getElementById('convExportDialog').showModal();
+}
+
+function atualizarDetalhesExportacao() {
+  const { busca, inicio, fim } = _conv.exportacao;
+  const filtrada = document.getElementById('convExportScope').value === 'resultados';
+  document.getElementById('convExportDetails').textContent = filtrada
+    ? `${rotuloPeriodo(inicio, fim)}${busca ? ` · texto: “${busca}”` : ''} · horário de Brasília`
+    : 'Todas as mensagens disponíveis no histórico.';
+}
+
+async function exportarConversa() {
+  const exportacao = _conv.exportacao;
+  if (!exportacao || _conv.exportando) return;
+  const { conversa: s, busca, inicio, fim } = exportacao;
   const escopo = document.getElementById('convExportScope').value;
   const formato = document.getElementById('convExportFormat').value;
   const dados = { tipo: s.tipo, uid1: s.uid1, uid2: s.uid2, grupoId: s.grupoId, escopo, formato };
-  if (escopo === 'resultados') Object.assign(dados, { busca: _conv.busca, data_inicio: _conv.inicio, data_fim: _conv.fim });
+  if (escopo === 'resultados') Object.assign(dados, { busca, data_inicio: inicio, data_fim: fim });
   _conv.exportando = true;
-  button.disabled = true;
-  button.textContent = 'Preparando…';
+  document.getElementById('convExportDialog').close();
+  const button = document.getElementById('convDownload');
+  if (button) { button.disabled = true; button.querySelector('span').textContent = 'Preparando…'; }
   try {
     const r = await apiFetch('/api/admin/conversas/exportar', {
       method: 'POST',
@@ -1191,7 +1350,7 @@ async function exportarConversa() {
     const atual = document.getElementById('convDownload');
     if (atual && Number(atual.dataset.requestId) === _conv.requestId) {
       atual.disabled = false;
-      atual.textContent = 'Baixar conversa';
+      atual.querySelector('span').textContent = 'Baixar conversa';
     }
   }
 }
@@ -1201,18 +1360,15 @@ function renderMsgBubble(m, refUid, compact = false) {
   const nome = m.usuario_nome || 'Desconhecido';
   const hora = new Date(m.criado_em).toLocaleTimeString('pt-BR', { timeZone:ADMIN_TIMEZONE, hour:'2-digit', minute:'2-digit' });
   let txt = '';
+  const nomeArquivo = m.arquivo_nome_original || m.arquivo_nome_salvo || 'arquivo';
   if (m.apagada) {
     txt = m.tipo === 'arquivo'
-      ? `Arquivo apagado: ${esc(m.arquivo_nome_original || m.arquivo_nome_salvo || 'arquivo')}`
-      : `Mensagem apagada: ${esc(String(m.conteudo || 'sem conteudo'))}`;
+      ? `Arquivo apagado: ${realcarBusca(nomeArquivo,_conv.busca)}`
+      : `Mensagem apagada: ${realcarBusca(m.conteudo || 'sem conteúdo',_conv.busca)}`;
   } else if (m.tipo === 'arquivo') {
-    txt = `<button class="admin-file-link" type="button" onclick="baixarArquivoAdmin('${esc(m.arquivo_nome_salvo || '').replace(/'/g, '&#039;')}', '${esc(m.arquivo_nome_original || m.arquivo_nome_salvo || 'arquivo').replace(/'/g, '&#039;')}')">Anexo: ${esc(m.arquivo_nome_original || m.arquivo_nome_salvo || 'arquivo')}</button>`;
+    txt = `<button class="admin-file-link" type="button" data-file="${esc(m.arquivo_nome_salvo || '')}" data-name="${esc(nomeArquivo)}" onclick="baixarArquivoAdmin(this.dataset.file,this.dataset.name)">Anexo: ${realcarBusca(nomeArquivo,_conv.busca)}</button>`;
   } else {
-    txt = esc(String(m.conteudo || ''));
-    if (_conv.busca) {
-      const re = new RegExp(`(${_conv.busca.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi');
-      txt = txt.replace(re, '<mark style="background:#fbbf24;color:#1e293b;border-radius:3px;padding:0 2px;">$1</mark>');
-    }
+    txt = realcarBusca(m.conteudo,_conv.busca);
   }
   return `<article class="msg-bubble ${isOwn ? 'own' : 'other'} ${compact ? 'continuation' : ''} ${m.apagada ? 'deleted' : ''}" aria-label="${esc(nome)}, ${esc(fmtDate(m.criado_em))}">
     <div class="msg-av" aria-hidden="true" style="background:${gradient(nome)}">${esc(initials(nome))}</div>
@@ -1372,9 +1528,11 @@ async function carregarMetricas() {
   const ctxU = document.getElementById('chartUsr');
   if (_chartDia) _chartDia.destroy();
   if (_chartUsr) _chartUsr.destroy();
-  _chartDia = new Chart(ctxD, { type: 'bar', data: { labels: Object.keys(d.porDia).map(k=>k.slice(5)), datasets: [{ label: 'Msgs/dia', data: Object.values(d.porDia), backgroundColor: 'rgba(59,130,246,.7)', borderRadius: 4 }] }, options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
+  const chartTicks = { color:'#b5c5da', font:{ size:11 } };
+  const chartGrid = { color:'#2a3b51' };
+  _chartDia = new Chart(ctxD, { type: 'bar', data: { labels: Object.keys(d.porDia).map(k=>k.slice(5)), datasets: [{ label: 'Msgs/dia', data: Object.values(d.porDia), backgroundColor: '#5b93d6', borderRadius: 5 }] }, options: { responsive: true, plugins: { legend: { display: false } }, scales: { x:{ ticks:chartTicks, grid:{ display:false } }, y: { beginAtZero: true, ticks: { ...chartTicks, precision: 0 }, grid:chartGrid } } } });
   renderAtividadeMetrics(d);
-    _chartUsr = new Chart(ctxU, { type: 'bar', data: { labels: d.topUsuarios.map(u=>u.nome), datasets: [{ label: 'Msgs/usuário', data: d.topUsuarios.map(u=>u.total), backgroundColor: 'rgba(139,92,246,.7)', borderRadius: 4 }] }, options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } } });
+  _chartUsr = new Chart(ctxU, { type: 'bar', data: { labels: d.topUsuarios.map(u=>u.nome), datasets: [{ label: 'Msgs/usuário', data: d.topUsuarios.map(u=>u.total), backgroundColor: '#66b5b7', borderRadius: 5 }] }, options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { ...chartTicks, precision: 0 }, grid:chartGrid }, y:{ ticks:chartTicks, grid:{ display:false } } } } });
 }
 
 // ── AUDITORIA ──────────────────────────────────────────────────────────────
@@ -1422,8 +1580,8 @@ async function carregarBackups() {
   if (!r.ok) return;
   const lista = await r.json();
   const el = document.getElementById('listaBackups');
-  el.innerHTML = lista.length ? lista.reverse().map(b => `<div style="background:var(--surface2);border-radius:8px;padding:8px 12px;font-size:12px;display:flex;justify-content:space-between;align-items:center;">
-    <div><div style="font-weight:700;">${esc(b.nome||b.id)}</div><div style="color:var(--muted);">${fmtDate(b.criado_em)}</div></div>
+  el.innerHTML = lista.length ? lista.reverse().map(b => `<div class="backup-item">
+    <div style="font-weight:650;">${esc(b.nome||b.id)}</div><div style="color:var(--muted);">${fmtDate(b.criado_em)}</div>
   </div>`).join('') : '<p style="color:var(--muted);font-size:13px;">Nenhum backup encontrado.</p>';
 }
 async function gerarBackup() {

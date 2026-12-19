@@ -5,10 +5,41 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
+const vm = require('node:vm');
 const { spawn } = require('node:child_process');
 const jwt = require('jsonwebtoken');
 
 const root = path.resolve(__dirname, '..');
+
+test('busca no chat preserva acentos e marca trechos do texto original sem interpretar HTML', () => {
+  const source = fs.readFileSync(path.join(root, 'assets', 'app.js'), 'utf8');
+  const names = ['escapeHtml', 'foldSearchText', 'normalizeSearchText', 'highlightText', 'isMessageMatch', 'filtrarListaConversasAdmin'];
+  const functions = names.map((name) => source.match(new RegExp(`^function ${name}\\([\\s\\S]*?^}`, 'm'))?.[0]);
+  assert.equal(functions.filter(Boolean).length, names.length);
+  const admin = { lista: [{ _label: 'João ↔ Ana' }, { _label: 'Outro grupo' }] };
+  const context = vm.createContext({
+    _adminConv: admin,
+    document: { getElementById: () => ({ value: 'JOAO' }) },
+    renderListaConversasAdmin: () => {}
+  });
+  vm.runInContext(functions.join('\n'), context);
+  const { highlightText, isMessageMatch, normalizeSearchText, filtrarListaConversasAdmin } = context;
+  assert.equal(normalizeSearchText('  Biolo\u0301gico  '), 'biologico');
+  assert.equal(highlightText('  <Biológico & BIOLOGICO> ', 'bioLÓgico'),
+    '  &lt;<mark class="message-search-hit">Biológico</mark> &amp; <mark class="message-search-hit">BIOLOGICO</mark>&gt; ');
+  assert.equal(highlightText('Biolo\u0301gico!', 'logi'), 'Bio<mark class="message-search-hit">lo\u0301gi</mark>co!');
+  assert.equal(highlightText('A & B', 'amp'), 'A &amp; B');
+  assert.equal(highlightText('<script>', '<'), '<mark class="message-search-hit">&lt;</mark>script&gt;');
+  assert.equal(highlightText('A & B', '&'), 'A <mark class="message-search-hit">&amp;</mark> B');
+  assert.ok(isMessageMatch({ conteudo: 'Estudo Biológico' }, 'biologico'));
+  assert.ok(isMessageMatch({ conteudo: 'Estudo biologico' }, 'BIOLÓGICO'));
+  assert.ok(isMessageMatch({ arquivo_nome_original: 'Relatório.pdf' }, 'relat'));
+  assert.ok(isMessageMatch({ usuarioNome: 'João' }, 'joao'));
+  assert.ok(!isMessageMatch({ conteudo: 'Outro assunto' }, 'biologico'));
+  filtrarListaConversasAdmin();
+  assert.equal(admin.listaFiltrada.length, 1);
+  assert.equal(admin.listaFiltrada[0]._label, 'João ↔ Ana');
+});
 
 async function availablePort() {
   const server = net.createServer();
@@ -78,7 +109,7 @@ test('canais, threads, arquivos, busca e silêncio respeitam acesso real', async
   const write = (name, value) => fs.writeFileSync(path.join(dataDir, name), JSON.stringify(value));
   const users = [
     { id: 1, nome: 'Admin', email: 'admin@example.test', ativo: 1, admin: 1, auth_version: 0 },
-    { id: 2, nome: 'Membro', email: 'membro@example.test', ativo: 1, admin: 0, auth_version: 0 },
+    { id: 2, nome: 'João Membro', email: 'membro@example.test', ativo: 1, admin: 0, auth_version: 0 },
     { id: 3, nome: 'Visitante', email: 'visitante@example.test', ativo: 1, admin: 0, auth_version: 0 }
   ];
   write('usuarios.json', users);
@@ -90,9 +121,9 @@ test('canais, threads, arquivos, busca e silêncio respeitam acesso real', async
   const created = new Date().toISOString();
   write('mensagens.json', [
     { id: 1000, usuario_id: 1, grupo_id: 100, conteudo: 'Aviso público', tipo: 'texto', criado_em: created, reacoes: {}, leituras_grupo: [] },
-    { id: 1001, usuario_id: 1, grupo_id: 101, conteudo: 'Segredo interno', tipo: 'texto', criado_em: created, reacoes: {}, leituras_grupo: [] },
+    { id: 1001, usuario_id: 1, grupo_id: 101, conteudo: 'Segredo interno Biológico', tipo: 'texto', criado_em: created, reacoes: {}, leituras_grupo: [] },
     { id: 1002, usuario_id: 2, grupo_id: 101, conteudo: 'Resposta interna', tipo: 'texto', reply_to_id: 1001, criado_em: created, reacoes: {}, leituras_grupo: [] },
-    { id: 1003, usuario_id: 2, grupo_id: 101, conteudo: '', tipo: 'arquivo', arquivo_nome_original: 'documento.pdf', arquivo_nome_salvo: 'documento.pdf', arquivo_url: '/api/uploads/documento.pdf', arquivo_tamanho: 12, criado_em: created, reacoes: {}, leituras_grupo: [] }
+    { id: 1003, usuario_id: 2, grupo_id: 101, conteudo: '', tipo: 'arquivo', arquivo_nome_original: 'Relatório.pdf', arquivo_nome_salvo: 'documento.pdf', arquivo_url: '/api/uploads/documento.pdf', arquivo_tamanho: 12, criado_em: created, reacoes: {}, leituras_grupo: [] }
   ]);
   fs.writeFileSync(path.join(uploadDir, 'documento.pdf'), '%PDF-1.4\n');
 
@@ -135,11 +166,21 @@ test('canais, threads, arquivos, busca e silêncio respeitam acesso real', async
   assert.deepEqual(thread.body.replies.map((reply) => reply.id), [1002]);
   const files = await request(2, '/api/conversas/grupo/101/arquivos');
   assert.equal(files.status, 200);
-  assert.equal(files.body.arquivos[0].nome, 'documento.pdf');
+  assert.equal(files.body.arquivos[0].nome, 'Relatório.pdf');
   const found = await request(2, '/api/busca-global?q=interno&senderId=1');
   assert.deepEqual(found.body.resultados.map((item) => item.id), [1001]);
   const hiddenSearch = await request(3, '/api/busca-global?q=interno');
   assert.equal(hiddenSearch.body.resultados.length, 0);
+  for (const query of ['biologico', 'BIOLÓGICO', 'biolo\u0301gico', 'biolog']) {
+    const biological = await request(2, `/api/busca-global?q=${encodeURIComponent(query)}&senderId=1`);
+    assert.deepEqual(biological.body.resultados.map((item) => item.id), [1001]);
+    assert.deepEqual((await request(3, `/api/busca-global?q=${encodeURIComponent(query)}`)).body.resultados, []);
+    assert.deepEqual((await request(2, `/api/busca-conversas?q=${encodeURIComponent(query)}`)).body.matches, ['grupo-101']);
+  }
+  const byFileName = await request(2, '/api/busca-global?q=RELATORIO&filesOnly=true');
+  assert.deepEqual(byFileName.body.resultados.map((item) => item.id), [1003]);
+  const byUserName = await request(2, '/api/busca-global?q=joao');
+  assert.deepEqual(byUserName.body.resultados.map((item) => item.id).sort(), [1002, 1003]);
   const fileSearch = await request(2, '/api/busca-global?q=&filesOnly=true');
   assert.ok(fileSearch.body.resultados.some((item) => item.id === 1003));
   const uploadBody = () => {

@@ -1232,12 +1232,15 @@ function getGreeting() {
   return 'Boa noite';
 }
 
-function normalizeSearchText(value) {
+function foldSearchText(value) {
   return String(value || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
+    .toLowerCase();
+}
+
+function normalizeSearchText(value) {
+  return foldSearchText(value).trim();
 }
 
 function atualizarBuscaConversas(value) {
@@ -1621,15 +1624,35 @@ function getMessageByIdFromCache(messageId) {
   return currentMessagesCache.find((msg) => Number(msg.id) === Number(messageId)) || null;
 }
 
-function escapeRegExp(value) {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 function highlightText(text, query) {
   const raw = String(text ?? '');
-  if (!query) return escapeHtml(raw);
-  const pattern = new RegExp(`(${escapeRegExp(query)})`, 'ig');
-  return escapeHtml(raw).replace(pattern, '<mark class=\"message-search-hit\">$1</mark>');
+  const needle = normalizeSearchText(query);
+  if (!needle) return escapeHtml(raw);
+  const folded = foldSearchText(raw);
+  if (!folded.includes(needle)) return escapeHtml(raw);
+
+  // Relaciona a forma pesquisável aos caracteres originais, incluindo acentos decompostos.
+  const ranges = [];
+  for (const match of raw.matchAll(/[\s\S][\u0300-\u036f]*/gu)) {
+    const fragment = foldSearchText(match[0]);
+    const range = { start: match.index, end: match.index + match[0].length };
+    for (let i = 0; i < fragment.length; i += 1) ranges.push(range);
+  }
+
+  let result = '';
+  let cursor = 0;
+  let position = folded.indexOf(needle);
+  while (position !== -1) {
+    const start = ranges[position].start;
+    const end = ranges[position + needle.length - 1].end;
+    if (start >= cursor) {
+      result += escapeHtml(raw.slice(cursor, start));
+      result += `<mark class="message-search-hit">${escapeHtml(raw.slice(start, end))}</mark>`;
+      cursor = end;
+    }
+    position = folded.indexOf(needle, position + needle.length);
+  }
+  return result + escapeHtml(raw.slice(cursor));
 }
 
 function isMessageMatch(message, query) {
@@ -2089,11 +2112,29 @@ function isVideoAttachment(message) {
 }
 
 function linkifyTextHtml(text, query) {
-  const inline = (line) => highlightText(line, query)
-    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>')
-    .replace(/(^|[^\w])_([^_\n]+)_(?!\w)/g, '$1<em>$2</em>')
-    .replace(/(https?:\/\/[^\s<]+)/g, '<a class="message-link" href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+  const inline = (line) => {
+    const markup = escapeHtml(line)
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>')
+      .replace(/(^|[^\w])_([^_\n]+)_(?!\w)/g, '$1<em>$2</em>')
+      .replace(/(https?:\/\/[^\s<]+)/g, '<a class="message-link" href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+    const needle = normalizeSearchText(query);
+    if (!needle || !foldSearchText(line).includes(needle)) return markup;
+
+    // O destaque atua apenas no texto exibido, sem dividir endereços de links ou atributos HTML.
+    const template = document.createElement('template');
+    template.innerHTML = markup;
+    const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      if (!foldSearchText(node.data).includes(needle)) continue;
+      const highlighted = document.createElement('template');
+      highlighted.innerHTML = highlightText(node.data, query);
+      node.replaceWith(highlighted.content);
+    }
+    return template.innerHTML;
+  };
   const lines = String(text ?? '').split(/\r?\n/);
   let inList = false;
   const html = [];
@@ -7666,8 +7707,8 @@ async function carregarListaConversasAdmin() {
 }
 
 function filtrarListaConversasAdmin() {
-  const q = (document.getElementById('adminConvBuscaLista')?.value || '').toLowerCase();
-  _adminConv.listaFiltrada = _adminConv.lista.filter((c) => c._label.toLowerCase().includes(q));
+  const q = normalizeSearchText(document.getElementById('adminConvBuscaLista')?.value);
+  _adminConv.listaFiltrada = _adminConv.lista.filter((c) => normalizeSearchText(c._label).includes(q));
   renderListaConversasAdmin();
 }
 
@@ -7756,14 +7797,10 @@ function renderAdminMsgBubble(m, refUid) {
 
   let conteudo = '';
   if (m.tipo === 'arquivo') {
-    conteudo = `📎 <button type="button" onclick="baixarArquivoAdminProtegido('${escapeHtml(m.arquivo_nome_salvo || '').replace(/'/g, '&#039;')}', '${escapeHtml(m.arquivo_nome_original || m.arquivo_nome_salvo || 'arquivo').replace(/'/g, '&#039;')}')" style="border:0;background:transparent;padding:0;color:#60a5fa;cursor:pointer;text-decoration:underline;">${escapeHtml(m.arquivo_nome_original || m.arquivo_nome_salvo || 'arquivo')}</button>`;
+    const nomeArquivo = m.arquivo_nome_original || m.arquivo_nome_salvo || 'arquivo';
+    conteudo = `📎 <button type="button" data-file="${escapeHtml(m.arquivo_nome_salvo || '')}" data-name="${escapeHtml(nomeArquivo)}" onclick="baixarArquivoAdminProtegido(this.dataset.file,this.dataset.name)" style="border:0;background:transparent;padding:0;color:#60a5fa;cursor:pointer;text-decoration:underline;">${highlightText(nomeArquivo, _adminConv.busca)}</button>`;
   } else {
-    conteudo = escapeHtml(String(m.conteudo || ''));
-    // destaque da busca
-    if (_adminConv.busca) {
-      const re = new RegExp(`(${_adminConv.busca.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-      conteudo = conteudo.replace(re, '<mark style="background:#fbbf24;color:#1e293b;border-radius:3px;padding:0 2px;">$1</mark>');
-    }
+    conteudo = highlightText(m.conteudo, _adminConv.busca);
   }
 
   const grad = avatarGradient(nome);
