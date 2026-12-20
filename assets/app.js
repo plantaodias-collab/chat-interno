@@ -96,6 +96,15 @@ let mentionSuggestionsState = {
 };
 let forwardMessageId = null;
 let globalSearchTimer = null;
+let globalSearchController = null;
+let globalSearchSequence = 0;
+let globalSearchConversation = null;
+let globalSearchReturnFocus = null;
+let globalSearchPage = 1;
+let globalSearchTotalPages = 0;
+let globalSearchOpeningResult = false;
+let globalSearchOwnerId = null;
+let globalSearchContext = false;
 let titleBlinkInterval = null;
 let titleBlinkVisible = false;
 const secureAttachmentBlobUrls = new Map();
@@ -2313,8 +2322,7 @@ function prepararEdicaoMensagem(messageId) {
 }
 
 function atualizarBuscaMensagens(value) {
-  currentMessageSearch = String(value || '').trim();
-  renderMessages({ scrollToBottom: false });
+  abrirBuscaGlobal('conversa', value);
 }
 
 function sortByRecent(items, tipo) {
@@ -2934,6 +2942,7 @@ function salvarSessao() {
 
 function limparSessao() {
   localStorage.removeItem(STORAGE_KEY);
+  fecharBuscaGlobal(false, true);
   sessaoAtiva = false;
 }
 
@@ -5590,6 +5599,27 @@ function renderContatos() {
 
 async function carregarChat(tipo, id, nome, { aroundMessageId = null } = {}) {
   const loadSeq = ++currentChatLoadSeq;
+  let contextPayload = null;
+  if (aroundMessageId) {
+    // Conferir o alvo antes de alterar a conversa atual, seu rascunho ou contadores.
+    const contextEndpoint = tipo === 'grupo'
+      ? `/api/mensagens/grupo/${id}?limit=${MESSAGE_PAGE_SIZE}&around=${encodeURIComponent(aroundMessageId)}`
+      : `/api/mensagens/privadas/${id}?limit=${MESSAGE_PAGE_SIZE}&around=${encodeURIComponent(aroundMessageId)}`;
+    try {
+      const response = await fetch(contextEndpoint, { headers: authHeaders() });
+      if (loadSeq !== currentChatLoadSeq) return false;
+      if (!response.ok) throw new Error('Mensagem indisponível');
+      contextPayload = await response.json();
+      if (loadSeq !== currentChatLoadSeq) return false;
+      const contextMessages = Array.isArray(contextPayload) ? contextPayload : contextPayload.mensagens;
+      if (!Array.isArray(contextMessages) || !contextMessages.some(message => Number(message.id) === Number(aroundMessageId))) throw new Error('Mensagem indisponível');
+    } catch (_error) {
+      if (loadSeq !== currentChatLoadSeq) return false;
+      mostrarNotificacao('Não foi possível abrir a mensagem. Confira a conexão e o acesso à conversa.', 'error');
+      return false;
+    }
+  }
+  globalSearchContext = false;
   fecharSugestoesMencao();
   fecharPainelConversa();
   tipoChat = tipo;
@@ -5639,11 +5669,13 @@ async function carregarChat(tipo, id, nome, { aroundMessageId = null } = {}) {
       : `/api/mensagens/privadas/${id}?limit=${MESSAGE_PAGE_SIZE}`;
     const endpoint = aroundMessageId ? `${endpointBase}&around=${encodeURIComponent(aroundMessageId)}` : endpointBase;
 
-    const response = await fetch(endpoint, { headers: authHeaders() });
-    if (!response.ok) throw new Error('Falha ao carregar mensagens');
-
-    const payload = await response.json();
-    if (loadSeq !== currentChatLoadSeq || tipoChat !== tipo || Number(chatIdAtual) !== Number(id)) return;
+    let payload = contextPayload;
+    if (!payload) {
+      const response = await fetch(endpoint, { headers: authHeaders() });
+      if (!response.ok) throw new Error('Falha ao carregar mensagens');
+      payload = await response.json();
+    }
+    if (loadSeq !== currentChatLoadSeq || tipoChat !== tipo || Number(chatIdAtual) !== Number(id)) return false;
 
     const mensagens = Array.isArray(payload) ? payload : payload.mensagens;
     currentMessagesHasMore = Boolean(payload?.hasMore);
@@ -5679,11 +5711,14 @@ async function carregarChat(tipo, id, nome, { aroundMessageId = null } = {}) {
       socket.emit('entrar-grupo', { grupoId: id, usuarioId: usuarioAtual.id });
     }
     marcarConversaAtualComoLidaSeVisivel();
+    return true;
   } catch (err) {
-    if (loadSeq !== currentChatLoadSeq || tipoChat !== tipo || Number(chatIdAtual) !== Number(id)) return;
+    if (loadSeq !== currentChatLoadSeq || tipoChat !== tipo || Number(chatIdAtual) !== Number(id)) return false;
     console.error(err);
     messagesContainer.classList.remove('preparing-scroll');
-    mostrarNotificacao('Erro ao carregar conversa', 'error');
+    messagesContainer.innerHTML = '<div class="empty-state"><strong>Não foi possível carregar o histórico</strong><p>Confira sua conexão ou abra a mensagem novamente pela busca.</p><button type="button" class="load-older-btn" onclick="carregarChat(tipoChat, chatIdAtual, nomeChatAtual)">Carregar mensagens recentes</button></div>';
+    mostrarNotificacao(aroundMessageId ? 'Não foi possível abrir a mensagem no histórico. Confira a conexão e o acesso à conversa.' : 'Erro ao carregar conversa', 'error');
+    return false;
   }
 }
 
@@ -6031,7 +6066,7 @@ function renderMessages(options = {}) {
       ? `
         <div class="empty-state">
           <span class="emoji">&#128269;</span>
-          <div style="font-weight:800; margin-bottom:8px; color:#e5e7eb;">Nada encontrado nesta conversa</div>
+          <div style="font-weight:800; margin-bottom:8px; color:#e5e7eb;">Nenhum resultado nas mensagens carregadas</div>
           <div>Revise o termo ou busque por nome de arquivo, pessoa ou trecho da mensagem.</div>
         </div>
       `
@@ -6057,7 +6092,9 @@ function renderMessages(options = {}) {
   const loadNewerHtml = currentMessagesHasNewer
     ? '<div class="message-render-note"><button type="button" class="load-older-btn" onclick="carregarChat(tipoChat, chatIdAtual, nomeChatAtual)">Ir para as mensagens recentes</button></div>'
     : '';
-  container.innerHTML = loadOlderHtml + renderLimitHtml + filtered.map((message) => {
+  const searchReturnHtml = globalSearchContext && Number(globalSearchOwnerId) === Number(usuarioAtual?.id)
+    ? '<div class="message-render-note"><button type="button" class="load-older-btn" onclick="abrirBuscaGlobal(\'retomar\')">← Voltar aos resultados da busca</button></div>' : '';
+  container.innerHTML = searchReturnHtml + loadOlderHtml + renderLimitHtml + filtered.map((message) => {
     const ehOutro = Number(message.usuarioId) !== Number(usuarioAtual.id);
     const currentDay = formatCalendarDayLabel(message.criado_em || new Date());
     const dividerHtml = currentDay && currentDay !== lastRenderedDay
@@ -6128,74 +6165,239 @@ async function carregarMensagensAnteriores() {
   }
 }
 
-function abrirBuscaGlobal() {
-  document.getElementById('globalSearchInput').value = '';
+function cancelarRequisicaoBuscaGlobal() {
+  if (globalSearchOpeningResult) { currentChatLoadSeq += 1; globalSearchOpeningResult = false; }
+  clearTimeout(globalSearchTimer);
+  globalSearchTimer = null;
+  globalSearchSequence += 1;
+  globalSearchController?.abort();
+  globalSearchController = null;
+}
+
+function atualizarControlesBuscaGlobal(carregando = false) {
+  document.getElementById('globalSearchResults')?.setAttribute('aria-busy', String(carregando));
+  const previous = document.getElementById('globalSearchPrevious');
+  const next = document.getElementById('globalSearchNext');
+  if (previous) previous.disabled = carregando || globalSearchPage <= 1;
+  if (next) next.disabled = carregando || globalSearchPage >= globalSearchTotalPages;
+  const page = document.getElementById('globalSearchPage');
+  if (page) page.textContent = globalSearchTotalPages ? `Página ${globalSearchPage} de ${globalSearchTotalPages}` : 'Página 1';
+}
+
+function fecharBuscaGlobal(devolverFoco = true, limpar = false) {
+  cancelarRequisicaoBuscaGlobal();
+  document.getElementById('globalSearchModal')?.classList.remove('active');
+  const results = document.getElementById('globalSearchResults');
+  if (limpar) {
+    results?.replaceChildren();
+    globalSearchOwnerId = null;
+    globalSearchConversation = null;
+    globalSearchContext = false;
+  }
+  document.getElementById('globalSearchError')?.classList.add('hidden');
+  globalSearchOpeningResult = false;
+  atualizarControlesBuscaGlobal(false);
+  if (devolverFoco && globalSearchReturnFocus?.isConnected) globalSearchReturnFocus.focus();
+  globalSearchReturnFocus = null;
+}
+
+function abrirBuscaGlobal(escopo = 'todas', consultaInicial = '') {
+  cancelarRequisicaoBuscaGlobal();
+  globalSearchReturnFocus = document.activeElement;
+  if (escopo === 'retomar' && Number(globalSearchOwnerId) === Number(usuarioAtual?.id)) {
+    document.getElementById('globalSearchModal').classList.add('active');
+    executarBuscaGlobal(document.getElementById('globalSearchInput').value, globalSearchPage, true);
+    document.getElementById('globalSearchInput').focus();
+    return;
+  }
+  globalSearchOwnerId = Number(usuarioAtual?.id);
+  document.getElementById('globalSearchFilters').open = window.matchMedia('(min-width: 621px)').matches;
+  globalSearchConversation = tipoChat && chatIdAtual ? { tipo: tipoChat, id: Number(chatIdAtual), nome: nomeChatAtual } : null;
+  const scope = document.getElementById('globalSearchScope');
+  scope.querySelector('[value="conversa"]').disabled = !globalSearchConversation;
+  scope.value = escopo === 'conversa' && globalSearchConversation ? 'conversa' : 'todas';
+  document.getElementById('globalSearchConversation').textContent = globalSearchConversation ? `Conversa atual: ${globalSearchConversation.nome}` : 'Somente conversas às quais você tem acesso.';
+  const input = document.getElementById('globalSearchInput');
+  input.value = String(consultaInicial || '').slice(0, 200);
+  const users = [usuarioAtual, ...contatosCache].filter(Boolean);
   document.getElementById('globalSearchSender').innerHTML = '<option value="">Todos</option>' +
-    [usuarioAtual, ...contatosCache].filter(Boolean).map((user) => `<option value="${Number(user.id)}">${escapeHtml(user.nome || user.email || 'Usuário')}</option>`).join('');
+    [...new Map(users.map(user => [Number(user.id), user])).values()].map(user => `<option value="${Number(user.id)}">${escapeHtml(user.nome || 'Usuário')}</option>`).join('');
   document.getElementById('globalSearchFrom').value = '';
   document.getElementById('globalSearchTo').value = '';
   document.getElementById('globalSearchFiles').checked = false;
-  document.getElementById('globalSearchResults').textContent = 'Digite um termo ou escolha um filtro para buscar.';
+  globalSearchOpeningResult = false;
   document.getElementById('globalSearchModal').classList.add('active');
-  setTimeout(() => document.getElementById('globalSearchInput').focus(), 50);
+  executarBuscaGlobal(input.value);
+  input.focus();
 }
 
-function executarBuscaGlobal(value) {
-  clearTimeout(globalSearchTimer);
-  const query = String(value || '').trim();
+function limparBuscaGlobal() {
+  document.getElementById('globalSearchInput').value = '';
+  document.getElementById('globalSearchSender').value = '';
+  document.getElementById('globalSearchFrom').value = '';
+  document.getElementById('globalSearchTo').value = '';
+  document.getElementById('globalSearchFiles').checked = false;
+  executarBuscaGlobal('');
+  document.getElementById('globalSearchInput').focus();
+}
+
+function mudarPaginaBuscaGlobal(direcao) {
+  const page = globalSearchPage + direcao;
+  if (page < 1 || page > globalSearchTotalPages) return;
+  executarBuscaGlobal(document.getElementById('globalSearchInput').value, page, true);
+}
+
+function repetirBuscaGlobal() {
+  executarBuscaGlobal(document.getElementById('globalSearchInput').value, globalSearchPage, true);
+}
+
+function destacarTermosBusca(texto, consulta) {
+  const raw = String(texto || '');
+  const tokens = [...new Set(normalizeSearchText(consulta).split(/\s+/).filter(Boolean))];
+  const folded = foldSearchText(raw);
+  const positions = [];
+  for (const token of tokens) {
+    let at = folded.indexOf(token);
+    while (at >= 0) { positions.push([at, at + token.length]); at = folded.indexOf(token, at + token.length); }
+  }
+  if (!positions.length) return escapeHtml(raw);
+  const ranges = [];
+  for (const match of raw.matchAll(/[\s\S][\u0300-\u036f]*/gu)) {
+    for (let i = 0; i < foldSearchText(match[0]).length; i += 1) ranges.push({ start: match.index, end: match.index + match[0].length });
+  }
+  const merged = [];
+  for (const [start, end] of positions.sort((a, b) => a[0] - b[0])) {
+    const last = merged[merged.length - 1];
+    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
+    else merged.push([start, end]);
+  }
+  let cursor = 0;
+  let output = '';
+  for (const [start, end] of merged) {
+    const first = ranges[start]; const last = ranges[end - 1];
+    if (!first || !last) continue;
+    output += escapeHtml(raw.slice(cursor, first.start)) + `<mark class="message-search-hit">${escapeHtml(raw.slice(first.start, last.end))}</mark>`;
+    cursor = last.end;
+  }
+  return output + escapeHtml(raw.slice(cursor));
+}
+
+function formatSearchMessageTimestamp(value) {
+  if (!value) return 'Sem data';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return 'Sem data';
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).format(date);
+}
+
+function executarBuscaGlobal(value, pagina = 1, imediata = false, paginaReajustada = false) {
+  cancelarRequisicaoBuscaGlobal();
+  const modal = document.getElementById('globalSearchModal');
+  if (!modal.classList.contains('active')) return;
+  const sequence = globalSearchSequence;
+  const userId = Number(usuarioAtual?.id);
+  const query = String(value || '').trim().slice(0, 200);
   const results = document.getElementById('globalSearchResults');
+  const status = document.getElementById('globalSearchStatus');
+  const error = document.getElementById('globalSearchError');
   const senderId = document.getElementById('globalSearchSender').value;
   const fromValue = document.getElementById('globalSearchFrom').value;
   const toValue = document.getElementById('globalSearchTo').value;
   const filesOnly = document.getElementById('globalSearchFiles').checked;
+  const activeFilters = [senderId, fromValue, toValue, filesOnly].filter(Boolean).length;
+  document.getElementById('globalSearchFilterCount').textContent = activeFilters ? `${activeFilters} ${activeFilters === 1 ? 'ativo' : 'ativos'}` : 'Remetente, período e arquivos';
+  const scoped = document.getElementById('globalSearchScope').value === 'conversa';
+  globalSearchPage = pagina;
+  globalSearchTotalPages = 0;
+  error.classList.add('hidden');
+  results.replaceChildren();
+  atualizarControlesBuscaGlobal(false);
   if (query.length === 1 || (!query && !senderId && !fromValue && !toValue && !filesOnly)) {
-    results.textContent = 'Digite pelo menos 2 letras ou escolha um filtro.';
+    status.textContent = 'Digite pelo menos 2 caracteres ou escolha um filtro para pesquisar todo o histórico.';
     return;
   }
   if (fromValue && toValue && fromValue > toValue) {
-    results.textContent = 'A data inicial deve ser anterior à data final.';
+    status.textContent = 'A data inicial deve ser anterior ou igual à data final.';
     return;
   }
-  results.textContent = 'Buscando...';
+  if (scoped && !globalSearchConversation) { status.textContent = 'Abra uma conversa para pesquisar neste escopo.'; return; }
+  const params = new URLSearchParams({ q: query, pagina: String(pagina), por_pagina: '40' });
+  if (senderId) params.set('senderId', senderId);
+  if (fromValue) params.set('data_inicio', fromValue);
+  if (toValue) params.set('data_fim', toValue);
+  if (filesOnly) params.set('filesOnly', 'true');
+  if (scoped) { params.set('tipoChat', globalSearchConversation.tipo); params.set('chatId', String(globalSearchConversation.id)); }
+  status.textContent = 'Buscando em todo o histórico…';
+  atualizarControlesBuscaGlobal(true);
+  const valid = () => sequence === globalSearchSequence && Number(usuarioAtual?.id) === userId && modal.classList.contains('active');
   globalSearchTimer = setTimeout(async () => {
+    const controller = new AbortController();
+    globalSearchController = controller;
     try {
-      const params = new URLSearchParams({ q: query });
-      if (senderId) params.set('senderId', senderId);
-      if (fromValue) params.set('from', new Date(`${fromValue}T00:00:00`).toISOString());
-      if (toValue) {
-        const nextDay = new Date(`${toValue}T00:00:00`);
-        nextDay.setDate(nextDay.getDate() + 1);
-        params.set('to', nextDay.toISOString());
-      }
-      if (filesOnly) params.set('filesOnly', 'true');
-      const response = await fetch(`/api/busca-global?${params}`, { headers: authHeaders() });
-      if (!response.ok) throw new Error('Falha na busca');
+      const response = await fetch(`/api/busca-global?${params}`, { headers: authHeaders(), signal: controller.signal });
+      if (!valid()) return;
+      if (!response.ok) throw new Error(response.status === 401 ? 'Sua sessão expirou. Entre novamente.' : response.status === 403 ? 'Você não tem acesso a esta conversa.' : response.status === 400 ? 'Confira os termos e os filtros informados.' : 'Não foi possível concluir a pesquisa.');
       const data = await response.json();
+      if (!valid()) return;
       const encontrados = Array.isArray(data.resultados) ? data.resultados : [];
-      if (!encontrados.length) {
-        results.textContent = 'Nenhum resultado encontrado.';
+      const total = Number(data.total) || 0;
+      globalSearchPage = Number(data.pagina) || pagina;
+      globalSearchTotalPages = Number(data.total_paginas) || 0;
+      if (total > 0 && !encontrados.length) {
+        if (!paginaReajustada && globalSearchPage > Math.max(1, globalSearchTotalPages)) {
+          executarBuscaGlobal(query, Math.max(1, globalSearchTotalPages), true, true);
+          return;
+        }
+        // Uma segunda alteração concorrente não deve gerar repetição sem limite
+        // nem uma faixa inválida, como 0–-1. O próximo retry parte da página 1.
+        globalSearchPage = 1;
+        status.textContent = `${total} ${total === 1 ? 'mensagem encontrada' : 'mensagens encontradas'}. Os resultados mudaram durante a pesquisa.`;
+        document.getElementById('globalSearchErrorText').textContent = 'Atualize a pesquisa para abrir a primeira página dos resultados atuais.';
+        error.classList.remove('hidden');
         return;
       }
-      results.innerHTML = encontrados.map((item) => `
-        <button type="button" class="global-search-result">
-          <strong>${escapeHtml(item.chatNome)} · ${escapeHtml(item.usuario_nome || 'Usuario')}</strong>
-          <div>${highlightText(item.conteudo || '', query)}</div>
-          <small>${escapeHtml(formatMessageTimestamp(item.criado_em))}</small>
-        </button>
-      `).join('');
+      const first = encontrados.length ? (globalSearchPage - 1) * 40 + 1 : 0;
+      status.textContent = total ? `${first}–${first + encontrados.length - 1} de ${total} ${total === 1 ? 'mensagem encontrada' : 'mensagens encontradas'}` : `Nenhuma mensagem encontrada ${scoped ? 'nesta conversa' : 'nas suas conversas'}. Tente outro trecho ou altere os filtros.`;
+      results.innerHTML = encontrados.map(item => `<button type="button" class="global-search-result"><strong>${escapeHtml(item.chatNome)} · ${escapeHtml(item.usuario_nome || 'Usuário')}</strong><span class="search-result-preview">${destacarTermosBusca(item.conteudo || '', query)}</span><small>${escapeHtml(formatSearchMessageTimestamp(item.criado_em))} <span aria-hidden="true">·</span> Abrir no contexto</small></button>`).join('');
       results.querySelectorAll('.global-search-result').forEach((button, index) => {
         const item = encontrados[index];
         button.addEventListener('click', () => abrirResultadoBusca(item.tipoChat, Number(item.chatId), item.chatNome, Number(item.id)));
       });
+      results.scrollTop = 0;
     } catch (err) {
-      results.textContent = 'Erro ao buscar: ' + err.message;
+      if (!valid() || err.name === 'AbortError') return;
+      status.textContent = 'A pesquisa não foi concluída.';
+      document.getElementById('globalSearchErrorText').textContent = navigator.onLine === false ? 'Você está sem conexão. Reconecte e tente novamente.' : err.message || 'Não foi possível concluir a pesquisa.';
+      error.classList.remove('hidden');
+    } finally {
+      if (valid()) { globalSearchController = null; atualizarControlesBuscaGlobal(false); }
     }
-  }, 250);
+  }, imediata ? 0 : 300);
 }
 
 async function abrirResultadoBusca(tipo, id, nome, messageId) {
-  fecharModal('globalSearchModal');
-  await carregarChat(tipo, id, nome, { aroundMessageId: messageId });
+  if (globalSearchOpeningResult) return;
+  globalSearchOpeningResult = true;
+  const sequence = globalSearchSequence;
+  const userId = Number(usuarioAtual?.id);
+  const status = document.getElementById('globalSearchStatus');
+  status.textContent = 'Abrindo mensagem no contexto…';
+  try {
+    const loaded = await carregarChat(tipo, id, nome, { aroundMessageId: messageId });
+    if (sequence !== globalSearchSequence || Number(usuarioAtual?.id) !== userId) return;
+    if (!loaded) {
+      status.textContent = 'Não foi possível abrir essa mensagem. Ela pode ter sido removida ou o acesso mudou. Os resultados continuam disponíveis.';
+      return;
+    }
+    globalSearchOpeningResult = false;
+    globalSearchContext = true;
+    renderMessages({ scrollToBottom: false });
+    fecharBuscaGlobal(false);
+    const row = document.querySelector(`[data-message-id="${Number(messageId)}"]`);
+    if (row) { row.tabIndex = -1; row.focus({ preventScroll: true }); }
+  } finally { if (sequence === globalSearchSequence) globalSearchOpeningResult = false; }
 }
 
 function exportarConversaTxt() {
@@ -7613,6 +7815,7 @@ async function fazerLogout() {
 }
 
 function fecharModal(modalId) {
+  if (modalId === 'globalSearchModal') { fecharBuscaGlobal(); return; }
   if (modalId === 'attachmentViewerModal') {
     fecharVisualizadorArquivo();
     return;
@@ -7627,11 +7830,22 @@ window.onclick = function(event) {
   }
   if (event.target.classList.contains('modal')) {
     if (event.target.id === 'attachmentViewerModal') fecharVisualizadorArquivo();
-    else event.target.classList.remove('active');
+    else fecharModal(event.target.id);
   }
 };
 
 document.addEventListener('keydown', (event) => {
+  const search = document.getElementById('globalSearchModal');
+  if (search?.classList.contains('active')) {
+    if (event.key === 'Escape') { event.preventDefault(); fecharBuscaGlobal(); return; }
+    if (event.key === 'Tab') {
+      const controls = [...search.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), summary')].filter(element => element.getClientRects().length);
+      const first = controls[0]; const last = controls[controls.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !search.contains(document.activeElement))) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && (document.activeElement === last || !search.contains(document.activeElement))) { event.preventDefault(); first?.focus(); }
+    }
+    return;
+  }
   const assistantPanel = document.getElementById('assistantNativePanel');
   const assistantOpen = assistantPanel && !assistantPanel.classList.contains('hidden');
   if (assistantOpen && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {

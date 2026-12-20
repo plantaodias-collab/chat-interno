@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/app.min.css?v=009030493f6fe9e5" />
+  <link rel="stylesheet" href="/assets/app.min.css?v=73c0ccdccc13e8b7" />
   <link rel="manifest" href="/manifest.json" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@17.0.3/dist/twemoji.min.js" crossorigin="anonymous" defer></script>
@@ -161,7 +161,7 @@
             <span class="action-icon" id="sidebarToggleIcon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span>
             <span class="action-text optional-mobile" id="sidebarToggleText">Menu</span>
           </button>
-          <input class="header-search" id="messageSearchInput" type="text" placeholder="Buscar na conversa" aria-label="Buscar mensagens nesta conversa" oninput="atualizarBuscaMensagens(this.value)" />
+          <button class="header-search message-search-trigger" id="messageSearchInput" type="button" onclick="abrirBuscaGlobal('conversa')" aria-label="Buscar em todo o histórico desta conversa" title="Buscar em todo o histórico desta conversa"><span aria-hidden="true">⌕</span> Buscar nesta conversa</button>
           <button class="header-btn action-icon-btn assistant-header-btn" type="button" onclick="abrirAssistenteJuridico()" title="Abrir IA Cartório Dias de Castro" aria-label="Abrir IA Cartório Dias de Castro">
             <span class="assistant-header-spark" aria-hidden="true">✦</span>
             <span class="action-text">IA Cartório</span>
@@ -861,23 +861,24 @@
     </div>
   </div>
 
-  <div id="globalSearchModal" class="modal">
-    <div class="modal-content" style="max-width:760px;">
-      <h3 style="margin-bottom:18px;">Busca global</h3>
-      <div class="form-group">
-        <label for="globalSearchInput">Buscar em conversas, mensagens e arquivos</label>
-        <input class="field" type="text" id="globalSearchInput" placeholder="Digite pelo menos 2 letras" oninput="executarBuscaGlobal(this.value)" />
-        <div class="global-search-filters">
-          <label>Remetente<select class="field" id="globalSearchSender" onchange="executarBuscaGlobal(document.getElementById('globalSearchInput').value)"><option value="">Todos</option></select></label>
-          <label>De<input class="field" type="date" id="globalSearchFrom" onchange="executarBuscaGlobal(document.getElementById('globalSearchInput').value)" /></label>
-          <label>Até<input class="field" type="date" id="globalSearchTo" onchange="executarBuscaGlobal(document.getElementById('globalSearchInput').value)" /></label>
-          <label class="global-search-files"><input type="checkbox" id="globalSearchFiles" onchange="executarBuscaGlobal(document.getElementById('globalSearchInput').value)" /> Apenas arquivos</label>
-        </div>
+  <div id="globalSearchModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="globalSearchTitle" aria-describedby="globalSearchHelp">
+    <div class="modal-content search-dialog">
+      <div class="search-dialog-heading"><div><h3 id="globalSearchTitle">Buscar mensagens</h3><p id="globalSearchHelp">Busque por trechos, em qualquer ordem. Acentos e maiúsculas não fazem diferença.</p></div><button type="button" class="search-close" onclick="fecharModal('globalSearchModal')" aria-label="Fechar busca">×</button></div>
+      <div class="search-query-row"><label for="globalSearchInput" class="search-query-label">Palavra, trecho ou nome de arquivo<input class="field" type="search" id="globalSearchInput" maxlength="200" autocomplete="off" placeholder="Ex.: certidão nascimento" oninput="executarBuscaGlobal(this.value)" /></label><label for="globalSearchScope">Onde buscar<select class="field" id="globalSearchScope" onchange="executarBuscaGlobal(document.getElementById('globalSearchInput').value)"><option value="todas">Todas as conversas</option><option value="conversa">Nesta conversa</option></select></label></div>
+      <p id="globalSearchConversation" class="search-conversation-label"></p>
+      <details id="globalSearchFilters" class="search-filter-disclosure">
+        <summary>Filtros <span id="globalSearchFilterCount">Remetente, período e arquivos</span></summary>
+      <div class="global-search-filters">
+        <label for="globalSearchSender">Remetente<select class="field" id="globalSearchSender" onchange="executarBuscaGlobal(document.getElementById('globalSearchInput').value)"><option value="">Todos</option></select></label>
+        <label for="globalSearchFrom">De<input class="field" type="date" id="globalSearchFrom" onchange="executarBuscaGlobal(document.getElementById('globalSearchInput').value)" /></label>
+        <label for="globalSearchTo">Até<input class="field" type="date" id="globalSearchTo" onchange="executarBuscaGlobal(document.getElementById('globalSearchInput').value)" /></label>
+        <label class="global-search-files"><input type="checkbox" id="globalSearchFiles" onchange="executarBuscaGlobal(document.getElementById('globalSearchInput').value)" /> Apenas arquivos</label>
       </div>
-      <div class="global-search-results" id="globalSearchResults">Digite um termo para buscar.</div>
-      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:18px;">
-        <button class="btn btn-secondary" onclick="fecharModal('globalSearchModal')">Fechar</button>
-      </div>
+      </details>
+      <div class="search-summary"><p id="globalSearchStatus" role="status" aria-live="polite" aria-atomic="true">Digite um termo ou escolha um filtro.</p><button class="search-clear" type="button" onclick="limparBuscaGlobal()">Limpar filtros</button></div>
+      <div class="global-search-results" id="globalSearchResults" aria-busy="false"></div>
+      <div id="globalSearchError" class="search-error hidden"><p id="globalSearchErrorText" role="alert"></p><button type="button" class="btn btn-secondary" onclick="repetirBuscaGlobal()">Tentar novamente</button></div>
+      <div class="search-dialog-footer"><small>Datas no horário de Brasília · dia final incluído</small><nav class="search-pagination" aria-label="Páginas da busca"><button type="button" class="btn btn-secondary" id="globalSearchPrevious" onclick="mudarPaginaBuscaGlobal(-1)" disabled>Anterior</button><span id="globalSearchPage">Página 1</span><button type="button" class="btn btn-secondary" id="globalSearchNext" onclick="mudarPaginaBuscaGlobal(1)" disabled>Próxima</button></nav></div>
     </div>
   </div>
 
@@ -932,6 +933,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/assets/app.min.js?v=3ab5ea0b1d80333b"></script>
+  <script src="/assets/app.min.js?v=4b9aba1f7f266c0d"></script>
 </body>
 </html>
