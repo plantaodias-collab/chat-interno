@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/assets/app.min.css?v=73c0ccdccc13e8b7" />
+  <link rel="stylesheet" href="/assets/app.min.css?v=d9b0023680802557" />
   <link rel="manifest" href="/manifest.json" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@17.0.3/dist/twemoji.min.js" crossorigin="anonymous" defer></script>
@@ -414,6 +414,7 @@
           <button class="message-context-close" onclick="limparContextoMensagem()" title="Fechar" aria-label="Fechar contexto da mensagem">&times;</button>
         </div>
         <div class="quick-replies" aria-label="Respostas rápidas">
+          <button class="quick-reply-btn quick-reply-library" id="quickRepliesToggleBtn" type="button" onclick="alternarTemplates(event)" aria-controls="templatePicker" aria-expanded="false">Buscar respostas</button>
           <button class="quick-reply-btn" type="button" title="Atalho: Alt+1" onclick="usarRespostaRapida('Bom dia! Já estou verificando e retorno em instantes.')">Verificando</button>
           <button class="quick-reply-btn" type="button" title="Atalho: Alt+2" onclick="usarRespostaRapida('Pode me enviar mais detalhes, por favor?')">Pedir detalhes</button>
           <button class="quick-reply-btn" type="button" title="Atalho: Alt+3" onclick="usarRespostaRapida('Resolvido. Qualquer coisa fico à disposição.')">Resolvido</button>
@@ -443,14 +444,36 @@
               <path d="M21 11.5l-8.3 8.3a6 6 0 0 1-8.5-8.5l9.1-9.1a4 4 0 1 1 5.7 5.7L9.8 17a2 2 0 0 1-2.8-2.8l8.4-8.4" />
             </svg>
           </button>
-          <button class="attach-btn" id="templateToggleBtn" onclick="alternarTemplates(event)" title="Templates de resposta" aria-label="Templates de resposta">
+          <button class="attach-btn" id="templateToggleBtn" type="button" onclick="alternarTemplates(event)" title="Respostas rápidas" aria-label="Buscar respostas rápidas" aria-controls="templatePicker" aria-expanded="false">
             <svg class="composer-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7 3h7l4 4v14H7z" />
               <path d="M14 3v5h5" />
               <path d="M10 12h6M10 16h6" />
             </svg>
           </button>
-          <div class="template-picker hidden" id="templatePicker"></div>
+          <div class="template-picker hidden" id="templatePicker" role="region" aria-labelledby="templatePickerTitle">
+            <div class="template-picker-heading">
+              <strong id="templatePickerTitle">Respostas rápidas</strong>
+              <button class="template-picker-close" type="button" onclick="fecharTemplatePicker(true)" aria-label="Fechar respostas rápidas">×</button>
+            </div>
+            <label class="template-search-label" for="templateSearchInput">Buscar por título ou texto</label>
+            <input id="templateSearchInput" class="field" type="search" placeholder="Ex.: certidão nascimento" autocomplete="off" oninput="renderTemplatePicker()" />
+            <div class="template-picker-feedback">
+              <span id="templateStatus" role="status" aria-live="polite"></span>
+              <button class="template-retry hidden" id="templateRetry" type="button" onclick="carregarTemplates()">Tentar novamente</button>
+            </div>
+            <div class="template-picker-body">
+              <div id="templateList" class="template-list" role="group" aria-label="Respostas disponíveis"></div>
+              <div class="template-preview-pane">
+                <strong id="templatePreviewTitle">Prévia</strong>
+                <div id="templatePreview" class="template-preview" aria-label="Texto completo da resposta" tabindex="0"></div>
+              </div>
+            </div>
+            <div class="template-picker-footer">
+              <small>Revise o texto no campo de mensagem antes de enviar.</small>
+              <button class="btn btn-primary" id="templateInsert" type="button" onclick="inserirRespostaSelecionada()" disabled>Inserir resposta</button>
+            </div>
+          </div>
           <button class="attach-btn" id="scheduleToggleBtn" onclick="alternarAgendamentoMensagem(event)" title="Agendar mensagem" aria-label="Agendar mensagem">
             <svg class="composer-icon" viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="8" />
@@ -933,6 +956,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/assets/app.min.js?v=4b9aba1f7f266c0d"></script>
+  <script src="/assets/app.min.js?v=89e41c235483299d"></script>
 </body>
 </html>

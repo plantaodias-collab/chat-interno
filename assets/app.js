@@ -26,6 +26,13 @@ window.addEventListener('unhandledrejection', (event) => {
 let socket = null;
 let sessaoAtiva = false;
 let usuarioAtual = null;
+let templatesCache = [];
+let templatesOwnerId = null;
+let templatesLoadSequence = 0;
+let templatesLoadController = null;
+let templatesLoadState = 'idle';
+let templateSelectedKey = null;
+let templatePickerTrigger = null;
 let tipoChat = null;
 let chatIdAtual = null;
 let nomeChatAtual = '';
@@ -134,7 +141,10 @@ const PRIORITY_KEY = 'chatinterno.priorityChats';
 const MESSAGE_PRIORITY_KEY = 'chatinterno.priorityMessages';
 const STICKERS_KEY = 'chatinterno.savedStickers';
 const ATTENDANCE_STATUS_KEY = 'chatinterno.attendanceStatus';
-const DRAFTS_KEY = 'chatinterno.messageDrafts';
+// O armazenamento antigo não identifica o autor. Mantê-lo intocado evita
+// atribuir ou exibir um rascunho de outra conta em um computador compartilhado.
+const DRAFTS_KEY = 'chatinterno.messageDrafts.v2';
+const draftVolatileValues = new Map();
 const MENTIONS_KEY = 'chatinterno.mentionsInbox';
 const SIDEBAR_KEY = 'chatinterno.sidebarCollapsed';
 const DENSITY_KEY = 'chatinterno.messageDensity';
@@ -1159,14 +1169,36 @@ const RESPOSTA_RAPIDA_ATALHOS = {
   '4': 'Vou encaminhar para o setor responsável e acompanho por aqui.'
 };
 
+function montarInsercaoRespostaRapida(atual, texto, posicao) {
+  const original = String(atual ?? '');
+  const resposta = String(texto ?? '');
+  const inicio = Number.isInteger(posicao) ? Math.max(0, Math.min(original.length, posicao)) : original.length;
+  if (!resposta.trim()) return { valor: original, cursor: inicio };
+  const antes = original.slice(0, inicio);
+  const depois = original.slice(inicio);
+  const prefixo = antes && !/\s$/.test(antes) ? '\n' : '';
+  const sufixo = depois && !/^\s/.test(depois) ? '\n' : '';
+  return { valor: `${antes}${prefixo}${resposta}${sufixo}${depois}`, cursor: antes.length + prefixo.length + resposta.length };
+}
+
 function usarRespostaRapida(texto) {
   const input = document.getElementById('messageInput');
-  if (!input) return;
-  const atual = input.value.trim();
-  input.value = atual ? `${atual}\n${texto}` : texto;
+  if (!input || !sessaoAtiva || !usuarioAtual || !tipoChat || !chatIdAtual) return false;
+  if (editingMessageId) {
+    mostrarNotificacao('Conclua ou cancele a edição antes de inserir uma resposta rápida.', 'error');
+    return false;
+  }
+  if (!String(texto ?? '').trim()) return false;
+  const { valor, cursor } = montarInsercaoRespostaRapida(input.value, texto, input.selectionStart);
+  input.value = valor;
+  fecharTemplatePicker();
   autoResizeComposer();
   input.focus();
+  input.setSelectionRange(cursor, cursor);
+  salvarRascunhoAtual();
+  fecharSugestoesMencao();
   emitirDigitando();
+  return true;
 }
 
 function setModalTab(scope, tab) {
@@ -2090,7 +2122,7 @@ function alternarFigurinhas(event) {
   picker.classList.toggle('hidden');
   document.getElementById('stickerToggleBtn')?.setAttribute('aria-expanded', String(!picker.classList.contains('hidden')));
   fecharEmojiPicker();
-  document.getElementById('templatePicker')?.classList.add('hidden');
+  fecharTemplatePicker();
 }
 
 async function enviarFigurinhaSalva(index) {
@@ -2296,15 +2328,19 @@ function atualizarBarraContexto() {
 }
 
 function limparContextoMensagem() {
+  const wasEditing = Boolean(editingMessageId);
   activeReplyMessageId = null;
   editingMessageId = null;
-  document.getElementById('messageInput').value = '';
+  if (wasEditing) restaurarRascunhoAtual();
   autoResizeComposer();
   atualizarBarraContexto();
 }
 
 function responderMensagem(messageId) {
-  editingMessageId = null;
+  if (editingMessageId) {
+    editingMessageId = null;
+    restaurarRascunhoAtual();
+  }
   activeReplyMessageId = Number(messageId);
   atualizarBarraContexto();
   document.getElementById('messageInput').focus();
@@ -2313,6 +2349,7 @@ function responderMensagem(messageId) {
 function prepararEdicaoMensagem(messageId) {
   const message = getMessageByIdFromCache(messageId);
   if (!message || message.tipo !== 'texto' || Number(message.usuarioId) !== Number(usuarioAtual.id)) return;
+  salvarRascunhoAtual();
   activeReplyMessageId = null;
   editingMessageId = Number(messageId);
   document.getElementById('messageInput').value = message.conteudo || '';
@@ -2889,7 +2926,7 @@ function alternarEmojis(event) {
   picker.classList.toggle('hidden');
   document.getElementById('emojiToggleBtn')?.setAttribute('aria-expanded', String(!picker.classList.contains('hidden')));
   fecharStickerPicker();
-  document.getElementById('templatePicker')?.classList.add('hidden');
+  fecharTemplatePicker();
 }
 
 function inserirEmoji(emoji) {
@@ -2903,6 +2940,7 @@ function inserirEmoji(emoji) {
   autoResizeComposer();
   fecharEmojiPicker();
   emitirDigitando();
+  salvarRascunhoAtual();
 }
 
 function alternarNegrito(event) {
@@ -2937,11 +2975,21 @@ function alternarNegrito(event) {
 
 function salvarSessao() {
   if (!sessaoAtiva || !usuarioAtual) return;
-  localStorage.setItem(STORAGE_KEY, '1');
+  try { localStorage.setItem(STORAGE_KEY, '1'); } catch (_err) { /* sessão autenticada permanece no cookie */ }
 }
 
 function limparSessao() {
-  localStorage.removeItem(STORAGE_KEY);
+  salvarRascunhoAtual();
+  try { localStorage.removeItem(STORAGE_KEY); } catch (_err) { /* armazenamento indisponível */ }
+  currentChatLoadSeq += 1;
+  editingMessageId = null;
+  activeReplyMessageId = null;
+  const composer = document.getElementById('messageInput');
+  if (composer) composer.value = '';
+  // O próximo login pode começar antes de a lista de contatos terminar de carregar.
+  document.getElementById('gruposList')?.replaceChildren();
+  document.getElementById('contatosList')?.replaceChildren();
+  invalidarTemplatesSessao();
   fecharBuscaGlobal(false, true);
   sessaoAtiva = false;
 }
@@ -4478,6 +4526,9 @@ function atualizarPainelInicialSeAberto() {
 }
 
 function voltarTelaInicial() {
+  salvarRascunhoAtual();
+  currentChatLoadSeq += 1;
+  fecharTemplatePicker(false);
   fecharSugestoesMencao();
   fecharPainelConversa();
   tipoChat = null;
@@ -4519,7 +4570,8 @@ function abrirPainelSenhaPublico() {
 }
 async function restaurarSessao() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    let raw = null;
+    try { raw = localStorage.getItem(STORAGE_KEY); } catch (_err) { /* tenta restaurar pelo cookie */ }
     let session = null;
     if (raw) {
       try { session = JSON.parse(raw); } catch (_err) { limparSessao(); }
@@ -5474,6 +5526,7 @@ function renderGrupos() {
         </div>
         <div class="chat-preview-row">
           <div class="chat-preview">${typingPreviewHtml || escapeHtml(lastPreviewState[key] || grupo.descricao || 'Sem mensagens recentes')}</div>
+          ${getDraftIndicatorHtml(key)}
           ${unread > 0 ? `<span class="notification-badge" title="${escapeHtml(getUnreadBadgeTitle(unread))}">${unread > 99 ? '99+' : unread}</span>` : ''}
         </div>
         ${getAttendanceChipHtml(key)}
@@ -5569,6 +5622,7 @@ function renderContatos() {
         </div>
         <div class="chat-preview-row">
           <div class="chat-preview">${typingPreviewHtml || escapeHtml(preview)}</div>
+          ${getDraftIndicatorHtml(key)}
           ${unread > 0 ? `<span class="notification-badge" title="${escapeHtml(getUnreadBadgeTitle(unread))}">${unread > 99 ? '99+' : unread}</span>` : ''}
         </div>
         ${getAttendanceChipHtml(key)}
@@ -5620,6 +5674,8 @@ async function carregarChat(tipo, id, nome, { aroundMessageId = null } = {}) {
     }
   }
   globalSearchContext = false;
+  salvarRascunhoAtual();
+  fecharTemplatePicker(false);
   fecharSugestoesMencao();
   fecharPainelConversa();
   tipoChat = tipo;
@@ -6597,7 +6653,10 @@ function marcarMensagensComoEntreguesNaTela() {
 function removerMensagemDaTela(messageId) {
   currentMessagesCache = currentMessagesCache.filter((message) => Number(message.id) !== Number(messageId));
   if (Number(activeReplyMessageId) === Number(messageId)) activeReplyMessageId = null;
-  if (Number(editingMessageId) === Number(messageId)) editingMessageId = null;
+  if (Number(editingMessageId) === Number(messageId)) {
+    editingMessageId = null;
+    restaurarRascunhoAtual();
+  }
   atualizarBarraContexto();
   renderMessages();
 }
@@ -6714,28 +6773,33 @@ async function alternarReacao(messageId, emoji) {
 async function salvarEdicaoMensagem() {
   const conteudo = document.getElementById('messageInput').value.trim();
   if (!editingMessageId || !conteudo) return;
+  const editedId = Number(editingMessageId);
+  const ownerId = Number(usuarioAtual?.id);
+  const key = getCurrentChatKey();
 
   try {
-    const response = await fetch(`/api/mensagens/${editingMessageId}`, {
+    const response = await fetch(`/api/mensagens/${editedId}`, {
       method: 'PUT',
       headers: authHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ conteudo })
     });
 
     const data = await response.json();
+    if (Number(usuarioAtual?.id) !== ownerId || !sessaoAtiva) return;
     if (!response.ok) {
       mostrarNotificacao(data.erro || 'Erro ao editar mensagem', 'error');
       return;
     }
 
-    upsertMessageInCache(data.message);
-    const key = getChatKey(tipoChat, chatIdAtual);
+    if (getCurrentChatKey() === key) upsertMessageInCache(data.message);
     lastPreviewState[key] = `Voce: ${conteudo}`;
     lastTimeState[key] = formatTime(data.message.editado_em || data.message.criado_em);
     lastTimestampState[key] = toTimestamp(data.message.editado_em || data.message.criado_em);
-    if (tipoChat === 'grupo') renderGrupos();
+    if (key.startsWith('grupo-')) renderGrupos();
     else renderContatos();
-    limparContextoMensagem();
+    if (getCurrentChatKey() === key && Number(editingMessageId) === editedId && document.getElementById('messageInput').value.trim() === conteudo) {
+      limparContextoMensagem();
+    }
     mostrarNotificacao('Mensagem editada com sucesso', 'success');
   } catch (err) {
     mostrarNotificacao('Erro ao editar: ' + err.message, 'error');
@@ -6753,39 +6817,72 @@ function emitirDigitando() {
   });
 }
 
-function getDraftsStore() {
+function getDraftStorageKey(key, userId = usuarioAtual?.id) {
+  const owner = Number(userId);
+  if (!Number.isSafeInteger(owner) || owner < 1 || !/^(grupo|privado)-[1-9]\d*$/.test(String(key || ''))) return null;
+  return `${DRAFTS_KEY}.${owner}.${key}`;
+}
+
+function getDraftForKey(key, userId = usuarioAtual?.id) {
+  const storageKey = getDraftStorageKey(key, userId);
+  if (!storageKey) return '';
+  if (draftVolatileValues.has(storageKey)) return draftVolatileValues.get(storageKey);
   try {
-    return JSON.parse(localStorage.getItem(DRAFTS_KEY) || '{}') || {};
+    return localStorage.getItem(storageKey) || '';
   } catch (_err) {
-    return {};
+    return '';
   }
 }
 
-function setDraftForKey(key, value) {
-  if (!key) return;
-  const drafts = getDraftsStore();
+function setDraftForKey(key, value, userId = usuarioAtual?.id) {
+  const storageKey = getDraftStorageKey(key, userId);
+  if (!storageKey) return false;
   const text = String(value || '');
-  if (text.trim()) drafts[key] = text;
-  else delete drafts[key];
-  localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts));
+  const draft = text.trim() ? text : '';
+  try {
+    if (draft) localStorage.setItem(storageKey, draft);
+    else localStorage.removeItem(storageKey);
+    draftVolatileValues.delete(storageKey);
+    return true;
+  } catch (_err) {
+    // Retém o texto nesta sessão, mesmo quando o navegador não permite gravar.
+    draftVolatileValues.set(storageKey, draft);
+    return false;
+  }
+}
+
+function getDraftIndicatorHtml(key) {
+  if (!getDraftStorageKey(key)) return '';
+  return `<span class="chat-draft-indicator${getDraftForKey(key) ? '' : ' hidden'}" data-draft-key="${key}">Rascunho</span>`;
+}
+
+function atualizarIndicadoresRascunho(key) {
+  if (!getDraftStorageKey(key)) return;
+  const hasDraft = Boolean(getDraftForKey(key));
+  document.querySelectorAll(`[data-draft-key="${key}"]`).forEach((indicator) => indicator.classList.toggle('hidden', !hasDraft));
 }
 
 function salvarRascunhoAtual() {
   const key = getCurrentChatKey();
-  if (!key || editingMessageId) return;
-  setDraftForKey(key, document.getElementById('messageInput')?.value || '');
+  const input = document.getElementById('messageInput');
+  if (!sessaoAtiva || !key || !input || editingMessageId) return;
+  setDraftForKey(key, input.value);
+  atualizarIndicadoresRascunho(key);
 }
 
 function restaurarRascunhoAtual() {
   const key = getCurrentChatKey();
   const input = document.getElementById('messageInput');
   if (!key || !input) return;
-  input.value = getDraftsStore()[key] || '';
+  input.value = getDraftForKey(key);
   autoResizeComposer();
 }
 
 function limparRascunhoAtual() {
-  setDraftForKey(getCurrentChatKey(), '');
+  const key = getCurrentChatKey();
+  if (!sessaoAtiva || !key) return;
+  setDraftForKey(key, '');
+  atualizarIndicadoresRascunho(key);
 }
 
 function getMentionableUsersForCurrentChat() {
@@ -6915,9 +7012,16 @@ function alternarAgendamentoMensagem(event) {
 
 async function agendarMensagemAtual() {
   if (!tipoChat || !chatIdAtual) return;
+  if (editingMessageId) {
+    mostrarNotificacao('Conclua ou cancele a edição antes de agendar uma mensagem', 'error');
+    return;
+  }
   const messageInput = document.getElementById('messageInput');
   const dateInput = document.getElementById('scheduleDateTimeInput');
-  const conteudo = String(messageInput?.value || '').trim();
+  const originalDraft = String(messageInput?.value || '');
+  const conteudo = originalDraft.trim();
+  const ownerId = Number(usuarioAtual?.id);
+  const draftKey = getCurrentChatKey();
   const enviarEm = dateInput?.value ? new Date(dateInput.value).toISOString() : '';
   if (!conteudo) {
     mostrarNotificacao('Escreva a mensagem antes de agendar', 'error');
@@ -6927,6 +7031,7 @@ async function agendarMensagemAtual() {
     mostrarNotificacao('Escolha uma data e hora futura', 'error');
     return;
   }
+  salvarRascunhoAtual();
   try {
     const response = await fetch(`/api/conversas/${tipoChat}/${chatIdAtual}/agendar`, {
       method: 'POST',
@@ -6935,10 +7040,16 @@ async function agendarMensagemAtual() {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.erro || 'Erro ao agendar mensagem');
-    if (messageInput) messageInput.value = '';
-    limparRascunhoAtual();
-    autoResizeComposer();
-    document.getElementById('schedulePanel')?.classList.add('hidden');
+    if (Number(usuarioAtual?.id) !== ownerId || !sessaoAtiva) return;
+    if (getDraftForKey(draftKey, ownerId) === originalDraft) {
+      setDraftForKey(draftKey, '', ownerId);
+      atualizarIndicadoresRascunho(draftKey);
+    }
+    if (getCurrentChatKey() === draftKey && !editingMessageId && messageInput?.value === originalDraft) {
+      messageInput.value = '';
+      autoResizeComposer();
+      document.getElementById('schedulePanel')?.classList.add('hidden');
+    }
     mostrarNotificacao('Mensagem agendada', 'success');
   } catch (err) {
     mostrarNotificacao(err.message, 'error');
@@ -6954,6 +7065,11 @@ function enviarMensagem() {
     return;
   }
   if (!conteudo) return;
+  if (!socket?.connected) {
+    salvarRascunhoAtual();
+    mostrarNotificacao('Sem conexão com o chat. Seu texto foi mantido para tentar novamente.', 'error');
+    return;
+  }
 
   const key = getChatKey(tipoChat, chatIdAtual);
   lastPreviewState[key] = `Voce: ${conteudo}`;
@@ -7835,6 +7951,12 @@ window.onclick = function(event) {
 };
 
 document.addEventListener('keydown', (event) => {
+  const templatePicker = document.getElementById('templatePicker');
+  if (event.key === 'Escape' && templatePicker && !templatePicker.classList.contains('hidden')) {
+    event.preventDefault();
+    fecharTemplatePicker(true);
+    return;
+  }
   const search = document.getElementById('globalSearchModal');
   if (search?.classList.contains('active')) {
     if (event.key === 'Escape') { event.preventDefault(); fecharBuscaGlobal(); return; }
@@ -7858,7 +7980,7 @@ document.addEventListener('keydown', (event) => {
     fecharAssistenteJuridico();
     return;
   }
-  if (event.altKey && !event.ctrlKey && !event.metaKey && RESPOSTA_RAPIDA_ATALHOS[event.key] && tipoChat && chatIdAtual != null) {
+  if (event.altKey && !event.ctrlKey && !event.metaKey && !event.repeat && !assistantOpen && RESPOSTA_RAPIDA_ATALHOS[event.key] && tipoChat && chatIdAtual != null && !document.querySelector('.modal.active') && (!event.target?.closest?.('input, textarea, select, [contenteditable="true"]') || event.target.id === 'messageInput')) {
     event.preventDefault();
     usarRespostaRapida(RESPOSTA_RAPIDA_ATALHOS[event.key]);
     return;
@@ -7867,7 +7989,7 @@ document.addEventListener('keydown', (event) => {
   fecharEmojiPicker();
   fecharStickerPicker();
   fecharVisualizadorArquivo();
-  document.getElementById('templatePicker')?.classList.add('hidden');
+  fecharTemplatePicker();
 });
 
 Object.assign(window, {
@@ -8081,13 +8203,54 @@ restaurarSessao();
 // ═══════════════════════════════════════════════════════════════════════════
 // BLOCO 2 — TEMPLATES DE RESPOSTA RÁPIDA
 // ═══════════════════════════════════════════════════════════════════════════
-let templatesCache = [];
-
 async function carregarTemplates() {
+  const ownerId = usuarioAtual?.id;
+  if (!sessaoAtiva || ownerId == null) return false;
+  if (templatesOwnerId !== ownerId) {
+    templatesCache = [];
+    templatesOwnerId = ownerId;
+  }
+  const sequence = ++templatesLoadSequence;
+  templatesLoadController?.abort();
+  const controller = new AbortController();
+  templatesLoadController = controller;
+  templatesLoadState = 'loading';
+  atualizarTemplatePickerAberto();
   try {
-    const r = await fetch('/api/templates', { headers: authHeaders() });
-    if (r.ok) templatesCache = await r.json();
-  } catch (_e) { /* silencioso */ }
+    const response = await fetch('/api/templates', { headers: authHeaders(), signal: controller.signal });
+    if (!response.ok) throw new Error('Falha ao carregar respostas');
+    const payload = await response.json();
+    if (!sessaoAtiva || usuarioAtual?.id !== ownerId || sequence !== templatesLoadSequence) return false;
+    if (!Array.isArray(payload)) throw new Error('Respostas inválidas');
+    templatesCache = payload.filter(item => item && Number.isSafeInteger(Number(item.id)) && Number(item.id) > 0 && typeof item.nome === 'string' && typeof item.texto === 'string').map(item => ({ ...item, id: Number(item.id) }));
+    templatesLoadState = 'ready';
+    return true;
+  } catch (_error) {
+    if (!sessaoAtiva || usuarioAtual?.id !== ownerId || sequence !== templatesLoadSequence) return false;
+    templatesLoadState = 'error';
+    return false;
+  } finally {
+    if (sequence === templatesLoadSequence) {
+      templatesLoadController = null;
+      atualizarTemplatePickerAberto();
+    }
+  }
+}
+
+function invalidarTemplatesSessao() {
+  templatesLoadSequence += 1;
+  templatesLoadController?.abort();
+  templatesLoadController = null;
+  templatesOwnerId = null;
+  templatesCache = [];
+  templatesLoadState = 'idle';
+  fecharTemplatePicker();
+  const list = document.getElementById('templateList');
+  if (list) list.replaceChildren();
+  const preview = document.getElementById('templatePreview');
+  if (preview) preview.textContent = '';
+  const adminList = document.getElementById('adminTemplateList');
+  if (adminList) adminList.replaceChildren();
 }
 
 async function carregarTemplatesAdmin() {
@@ -8098,6 +8261,8 @@ async function carregarTemplatesAdmin() {
 function renderTemplatesAdmin() {
   const el = document.getElementById('adminTemplateList');
   if (!el) return;
+  if (templatesOwnerId !== usuarioAtual?.id) { el.textContent = ''; return; }
+  if (templatesLoadState === 'error') { el.textContent = 'Não foi possível atualizar os templates. Abra esta seção novamente para tentar.'; return; }
   if (!templatesCache.length) { el.innerHTML = '<p style="color:#64748b;font-size:13px;">Nenhum template cadastrado.</p>'; return; }
   el.innerHTML = templatesCache.map((t) => `
     <div style="display:flex;align-items:flex-start;gap:10px;padding:10px;background:rgba(148,163,184,.08);border-radius:8px;">
@@ -8105,7 +8270,7 @@ function renderTemplatesAdmin() {
         <strong style="font-size:13px;">${escapeHtml(t.nome)}</strong>
         <div style="font-size:12px;color:#64748b;margin-top:3px;">${escapeHtml(t.texto)}</div>
       </div>
-      <button onclick="excluirTemplateAdmin(${t.id})" style="background:none;border:none;cursor:pointer;color:#ef4444;font-size:15px;" title="Excluir">&#10005;</button>
+      <button onclick="excluirTemplateAdmin(${Number(t.id)})" style="background:none;border:none;cursor:pointer;color:#ef4444;font-size:15px;" title="Excluir">&#10005;</button>
     </div>`).join('');
 }
 
@@ -8422,54 +8587,117 @@ window.excluirBaseIaAdmin = excluirBaseIaAdmin;
 window.aprovarBaseIaAdmin = aprovarBaseIaAdmin;
 
 // Template picker no campo de mensagem
+function listarRespostasRapidas() {
+  const titulos = ['Verificando', 'Pedir detalhes', 'Resolvido', 'Encaminhar'];
+  const padroes = Object.entries(RESPOSTA_RAPIDA_ATALHOS).map(([atalho, texto], index) => ({
+    key: `padrao-${atalho}`, nome: titulos[index], texto, atalho
+  }));
+  const equipe = templatesOwnerId === usuarioAtual?.id ? templatesCache : [];
+  return [...padroes, ...equipe.map(item => ({ ...item, key: `template-${item.id}` }))];
+}
+
+function filtrarRespostasRapidas(itens, consulta) {
+  const termos = normalizeSearchText(consulta).split(/\s+/).filter(Boolean);
+  return itens.filter(item => {
+    const texto = normalizeSearchText(`${item.nome || ''} ${item.texto || ''}`);
+    return termos.every(termo => texto.includes(termo));
+  });
+}
+
+function fecharTemplatePicker(devolverFoco = false) {
+  document.getElementById('templatePicker')?.classList.add('hidden');
+  document.getElementById('quickRepliesToggleBtn')?.setAttribute('aria-expanded', 'false');
+  document.getElementById('templateToggleBtn')?.setAttribute('aria-expanded', 'false');
+  templateSelectedKey = null;
+  const trigger = templatePickerTrigger;
+  templatePickerTrigger = null;
+  if (devolverFoco && trigger?.isConnected) trigger.focus();
+}
+
 function alternarTemplates(event) {
   event.stopPropagation();
   const picker = document.getElementById('templatePicker');
-  if (picker.classList.contains('hidden')) {
-    renderTemplatePicker();
-    picker.classList.remove('hidden');
-    document.getElementById('emojiPicker').classList.add('hidden');
-    fecharStickerPicker();
-  } else {
-    picker.classList.add('hidden');
-  }
+  if (!picker || !sessaoAtiva || !usuarioAtual || !tipoChat || !chatIdAtual) return;
+  if (!picker.classList.contains('hidden')) { fecharTemplatePicker(true); return; }
+  if (editingMessageId) { mostrarNotificacao('Conclua ou cancele a edição antes de inserir uma resposta rápida.', 'error'); return; }
+  templatePickerTrigger = event.currentTarget;
+  templateSelectedKey = null;
+  const search = document.getElementById('templateSearchInput');
+  search.value = '';
+  picker.classList.remove('hidden');
+  document.getElementById('templateToggleBtn')?.setAttribute('aria-expanded', 'true');
+  document.getElementById('quickRepliesToggleBtn')?.setAttribute('aria-expanded', 'true');
+  fecharEmojiPicker();
+  fecharStickerPicker();
+  fecharSugestoesMencao();
+  search.focus();
+  carregarTemplates();
+}
+
+function atualizarTemplatePickerAberto() {
+  const picker = document.getElementById('templatePicker');
+  if (picker && !picker.classList.contains('hidden')) renderTemplatePicker();
+}
+
+function selecionarRespostaRapida(key) {
+  const resposta = listarRespostasRapidas().find(item => item.key === key);
+  templateSelectedKey = resposta?.key || null;
+  document.getElementById('templatePreviewTitle').textContent = resposta?.nome || 'Prévia';
+  document.getElementById('templatePreview').textContent = resposta?.texto || 'Escolha uma resposta para visualizar o texto completo.';
+  document.getElementById('templateInsert').disabled = !resposta;
+  document.querySelectorAll('#templateList .template-option').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.key === templateSelectedKey));
+  });
 }
 
 function renderTemplatePicker() {
-  const picker = document.getElementById('templatePicker');
-  if (!templatesCache.length) {
-    picker.innerHTML = '<div style="padding:12px;font-size:13px;color:#64748b;">Nenhum template. Adicione no Painel Admin → Templates.</div>';
-    return;
+  const list = document.getElementById('templateList');
+  if (!list) return;
+  const items = filtrarRespostasRapidas(listarRespostasRapidas(), document.getElementById('templateSearchInput').value);
+  const status = document.getElementById('templateStatus');
+  const retry = document.getElementById('templateRetry');
+  retry.classList.toggle('hidden', templatesLoadState !== 'error');
+  list.setAttribute('aria-busy', String(templatesLoadState === 'loading'));
+  const count = `${items.length} ${items.length === 1 ? 'resposta encontrada' : 'respostas encontradas'}`;
+  if (templatesLoadState === 'loading') status.textContent = `${count} · Carregando respostas da equipe…`;
+  else if (templatesLoadState === 'error') status.textContent = `${count} · Não foi possível atualizar as respostas da equipe.`;
+  else status.textContent = items.length ? count : 'Nenhuma resposta encontrada. Tente outro termo.';
+  list.replaceChildren();
+  for (const item of items) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'template-option';
+    button.dataset.key = item.key;
+    const title = document.createElement('strong');
+    title.textContent = item.nome;
+    const description = document.createElement('small');
+    description.textContent = item.atalho ? `Alt+${item.atalho} · Padrão` : 'Equipe';
+    button.append(title, description);
+    button.addEventListener('click', () => selecionarRespostaRapida(item.key));
+    list.appendChild(button);
   }
-  picker.innerHTML = templatesCache.map((t) => `
-    <div class="template-item" onclick="aplicarTemplate(${t.id})">
-      <strong>${escapeHtml(t.nome)}</strong>
-      <span>${escapeHtml(t.texto.slice(0, 50))}${t.texto.length > 50 ? '…' : ''}</span>
-    </div>`).join('');
+  const selected = items.find(item => item.key === templateSelectedKey) || items[0];
+  selecionarRespostaRapida(selected?.key);
+}
+
+function inserirRespostaSelecionada() {
+  const resposta = listarRespostasRapidas().find(item => item.key === templateSelectedKey);
+  if (resposta) usarRespostaRapida(resposta.texto);
 }
 
 function aplicarTemplate(id) {
-  const t = templatesCache.find((x) => x.id === id);
-  if (!t) return;
-  const input = document.getElementById('messageInput');
-  input.value = t.texto;
-  input.focus();
-  autoResizeComposer && autoResizeComposer();
-  document.getElementById('templatePicker').classList.add('hidden');
+  if (templatesOwnerId !== usuarioAtual?.id) return;
+  const t = templatesCache.find((x) => String(x.id) === String(id));
+  if (t) usarRespostaRapida(t.texto);
 }
 
 // fechar template picker ao clicar fora
 document.addEventListener('click', (e) => {
   const picker = document.getElementById('templatePicker');
-  if (picker && !picker.classList.contains('hidden') && !e.target.closest('.composer')) {
-    picker.classList.add('hidden');
+  if (picker && !picker.classList.contains('hidden') && !e.target.closest('.composer, .quick-replies')) {
+    fecharTemplatePicker();
   }
 });
-
-// Carregar templates após login
-const _origAplicarSessao = typeof aplicarSessaoUsuario === 'function' ? aplicarSessaoUsuario : null;
-// Carrega na inicialização quando a sessão estiver ativa.
-setTimeout(() => { if (sessaoAtiva) carregarTemplates(); }, 2000);
 
 // ═══════════════════════════════════════════════════════════════════════════
 // BLOCO 4 — AUDITORIA DE MENSAGENS

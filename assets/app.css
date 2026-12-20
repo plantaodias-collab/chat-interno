@@ -13564,3 +13564,91 @@ body.theme-dark #globalSearchFilterCount { color: #b7c9dc; }
   #globalSearchModal .global-search-results { max-height: none; min-height: 120px; flex: 1 1 auto; }
   #globalSearchFilterCount { font-size: 11px; }
 }
+
+/* Indicação de rascunho da conta atualmente conectada. */
+.chat-draft-indicator {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #176b49;
+  background: #e2f4eb;
+  border-radius: 5px;
+  padding: 2px 5px;
+}
+body.theme-dark .chat-draft-indicator {
+  color: #b6f0cf;
+  background: #224a3b;
+}
+
+/* Biblioteca de respostas rápidas, ao alcance do compositor. */
+#chatContainer .quick-reply-library {
+  color: var(--workspace-accent);
+  font-weight: 700;
+  border-color: var(--workspace-accent);
+}
+#chatContainer .template-picker {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  box-sizing: border-box;
+  width: min(540px, 100%);
+  max-height: min(475px, 68dvh);
+  overflow-y: auto;
+  padding: 14px;
+  gap: 8px;
+  color: var(--workspace-ink);
+  background: var(--workspace-surface);
+  border-color: var(--workspace-line);
+  border-radius: 12px;
+  box-shadow: 0 12px 36px rgba(14, 27, 46, .24);
+  z-index: 55;
+}
+#chatContainer .template-picker.hidden { display: none; }
+.template-picker-heading, .template-picker-footer, .template-picker-feedback {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.template-picker-heading strong { font-size: 14px; }
+.template-picker-close, .template-retry {
+  border: 1px solid var(--workspace-line);
+  color: var(--workspace-accent);
+  background: var(--workspace-surface);
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 5px 8px;
+}
+.template-picker-close { font-size: 18px; line-height: 1; min-width: 32px; min-height: 32px; }
+.template-search-label { font-size: 12px; font-weight: 600; }
+#chatContainer #templateSearchInput {
+  color: var(--workspace-ink);
+  background: var(--workspace-ground);
+  border-color: var(--workspace-line);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+.template-picker-feedback { min-height: 20px; font-size: 11px; color: var(--workspace-muted); }
+.template-retry { flex: 0 0 auto; font-size: 11px; }
+.template-picker-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 10px; min-height: 135px; }
+.template-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 200px; padding: 2px; min-width: 0; }
+.template-option { display: grid; gap: 3px; min-width: 0; text-align: left; color: var(--workspace-ink); background: var(--workspace-surface); border: 1px solid var(--workspace-line); border-radius: 7px; padding: 8px 9px; cursor: pointer; }
+.template-option strong { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.template-option small { color: var(--workspace-muted); font-size: 10px; }
+.template-option:hover, .template-option[aria-pressed="true"] { background: var(--workspace-ground); border-color: var(--workspace-accent); }
+.template-preview-pane { min-width: 0; border: 1px solid var(--workspace-line); border-radius: 7px; padding: 9px; background: var(--workspace-ground); }
+.template-preview-pane > strong { display: block; margin-bottom: 7px; font-size: 12px; overflow-wrap: anywhere; }
+.template-preview { max-height: 158px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; }
+.template-picker-footer { flex-wrap: wrap; }
+.template-picker-footer small { color: var(--workspace-muted); font-size: 11px; }
+#chatContainer #templateInsert { width: auto; margin: 0; padding: 8px 12px; font-size: 12px; }
+#templatePicker :is(button,input,[tabindex]):focus-visible { outline: 2px solid var(--workspace-accent); outline-offset: 2px; }
+@media (max-width: 620px) {
+  #chatContainer .template-picker { position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); width: auto; max-height: 82dvh; padding: 12px; }
+  .template-picker-body { grid-template-columns: minmax(0, 1fr); }
+  .template-list { max-height: 135px; }
+  .template-preview { max-height: 114px; }
+  .template-picker-footer { justify-content: flex-end; }
+}
