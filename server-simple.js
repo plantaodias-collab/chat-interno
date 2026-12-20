@@ -1518,9 +1518,15 @@ function emitPresence() {
 }
 
 function enrichMessage(m) {
-  const replyTarget = m.reply_to_id
+  const replyCandidate = m.reply_to_id
     ? db.mensagens.find((item) => Number(item.id) === Number(m.reply_to_id))
     : null;
+  // Uma referência legada ou adulterada não pode revelar outra conversa
+  // quando um resultado de busca é aberto com as mensagens ao redor.
+  const replyTarget = replyCandidate && !replyCandidate.apagada && !replyCandidate.apagada_em && (m.grupo_id
+    ? Number(replyCandidate.grupo_id) === Number(m.grupo_id)
+    : isSamePrivateConversation(replyCandidate, m.usuario_id, m.usuario_destino_id))
+    ? replyCandidate : null;
   const reacoes = typeof m.reacoes === 'object' && m.reacoes ? m.reacoes : {};
   const reacoesNomes = Object.fromEntries(Object.entries(reacoes).map(([emoji, userIds]) => {
     const nomes = (Array.isArray(userIds) ? userIds : [])
@@ -2129,13 +2135,17 @@ function clampNumber(value, min, max, fallback) {
 }
 
 function paginateMessages(messages, req) {
-  const hasPagination = req.query?.limit || req.query?.before || req.query?.around;
-  const sorted = [...messages].sort((a, b) => new Date(a.criado_em) - new Date(b.criado_em));
+  const hasAround = Object.hasOwn(req.query || {}, 'around');
+  const hasPagination = req.query?.limit || req.query?.before || hasAround;
+  const sorted = [...messages].sort((a, b) => new Date(a.criado_em) - new Date(b.criado_em) || Number(a.id) - Number(b.id));
   if (!hasPagination) return sorted;
 
   const limit = clampNumber(req.query.limit, 20, 100, 50);
   const around = Number(req.query.around);
-  if (Number.isSafeInteger(around) && around > 0) {
+  if (hasAround) {
+    if (typeof req.query.around !== 'string' || !/^\d+$/.test(req.query.around) || !Number.isSafeInteger(around) || around < 1) {
+      throw Object.assign(new Error('Identificador de mensagem inválido.'), { status: 400 });
+    }
     const index = sorted.findIndex((message) => Number(message.id) === around);
     if (index >= 0) {
       const start = Math.max(0, index - Math.floor(limit / 2));
@@ -2148,6 +2158,7 @@ function paginateMessages(messages, req) {
         totalLoaded: slice.length
       };
     }
+    throw Object.assign(new Error('Mensagem não disponível nesta conversa.'), { status: 404 });
   }
   const before = req.query.before ? new Date(req.query.before).getTime() : null;
   const filtered = Number.isFinite(before)
@@ -5020,13 +5031,12 @@ app.get('/api/mensagens/grupo/:grupoId', verificarToken, (req, res) => {
     }
 
     const mensagens = db.mensagens
-      .filter((m) => m.grupo_id === grupoId)
-      .map((m) => ensureGroupReadTracking(m))
-      .map(enrichMessage);
-
-    res.json(paginateMessages(mensagens, req));
+      .filter((m) => m.grupo_id === grupoId);
+    const page = paginateMessages(mensagens, req);
+    const enrich = (message) => enrichMessage(ensureGroupReadTracking(message));
+    res.json(Array.isArray(page) ? page.map(enrich) : { ...page, mensagens: page.mensagens.map(enrich) });
   } catch (err) {
-    res.status(500).json({ erro: err.message });
+    res.status([400, 404].includes(err.status) ? err.status : 500).json({ erro: err.message });
   }
 });
 
@@ -5039,12 +5049,11 @@ app.get('/api/mensagens/privadas/:usuarioId', verificarToken, (req, res) => {
         (m) =>
           (m.usuario_id === req.userId && m.usuario_destino_id === outroUsuarioId) ||
           (m.usuario_id === outroUsuarioId && m.usuario_destino_id === req.userId)
-      )
-      .map(enrichMessage);
-
-    res.json(paginateMessages(mensagens, req));
+      );
+    const page = paginateMessages(mensagens, req);
+    res.json(Array.isArray(page) ? page.map(enrichMessage) : { ...page, mensagens: page.mensagens.map(enrichMessage) });
   } catch (err) {
-    res.status(500).json({ erro: err.message });
+    res.status([400, 404].includes(err.status) ? err.status : 500).json({ erro: err.message });
   }
 });
 
@@ -5460,61 +5469,130 @@ app.get('/api/busca-conversas', verificarToken, (req, res) => {
   }
 });
 
+function parseMessageSearchFilters(input) {
+  const value = (key) => {
+    if (input[key] === undefined) return '';
+    if (typeof input[key] !== 'string') throw new Error(`Filtro inválido: ${key}.`);
+    return input[key];
+  };
+  const integer = (key, fallback, max = Number.MAX_SAFE_INTEGER) => {
+    const raw = value(key);
+    if (!raw) return fallback;
+    const number = Number(raw);
+    if (!/^\d+$/.test(raw) || !Number.isSafeInteger(number) || number < 1 || number > max) throw new Error(`Filtro inválido: ${key}.`);
+    return number;
+  };
+  const validDay = (raw) => {
+    if (!raw) return '';
+    const date = new Date(`${raw}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== raw) throw new Error('Data inválida. Use AAAA-MM-DD.');
+    return raw;
+  };
+  const legacyInstant = (key) => {
+    const raw = value(key);
+    if (!raw) return null;
+    validDay(raw.slice(0, 10));
+    if (!/^\d{4}-\d{2}-\d{2}(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d))?$/.test(raw) || !Number.isFinite(Date.parse(raw))) throw new Error(`Data inválida: ${key}.`);
+    return Date.parse(raw);
+  };
+  const query = normalizeSearchText(value('q'));
+  if (query.length > 200) throw new Error('A busca deve ter no máximo 200 caracteres.');
+  if (query.length === 1) throw new Error('Digite pelo menos 2 caracteres ou use os filtros.');
+  const tipoChat = value('tipoChat');
+  const chatId = integer('chatId', null);
+  if (Boolean(tipoChat) !== Boolean(chatId) || (tipoChat && !['grupo', 'privado'].includes(tipoChat))) throw new Error('Informe um tipo e um identificador de conversa válidos.');
+  const files = value('filesOnly');
+  if (files && !['true', 'false'].includes(files)) throw new Error('Filtro de arquivos inválido.');
+  const startDay = validDay(value('data_inicio'));
+  const endDay = validDay(value('data_fim'));
+  if (startDay && endDay && startDay > endDay) throw new Error('A data inicial deve ser anterior à data final.');
+  const from = legacyInstant('from');
+  const to = legacyInstant('to');
+  if ((startDay || endDay) && (from !== null || to !== null)) throw new Error('Use somente um formato de filtro de datas.');
+  if (from !== null && to !== null && from >= to) throw new Error('O início deve ser anterior ao fim do período.');
+  return {
+    query, terms: query.split(/\s+/).filter(Boolean), senderId: integer('senderId', null), tipoChat, chatId,
+    filesOnly: files === 'true', startDay, endDay, from, to,
+    page: integer('pagina', 1), pageSize: integer('por_pagina', 80, 80)
+  };
+}
+
 app.get('/api/busca-global', verificarToken, (req, res) => {
   try {
-    const query = normalizeSearchText(req.query?.q);
-    const senderId = Number(req.query?.senderId);
-    const from = req.query?.from ? Date.parse(String(req.query.from)) : NaN;
-    const to = req.query?.to ? Date.parse(String(req.query.to)) : NaN;
-    const filesOnly = req.query?.filesOnly === 'true';
-    const hasFilters = (Number.isSafeInteger(senderId) && senderId > 0) || Number.isFinite(from) || Number.isFinite(to) || filesOnly;
-    if (query.length < 2 && !hasFilters) return res.json({ resultados: [] });
+    let filters;
+    try { filters = parseMessageSearchFilters(req.query || {}); }
+    catch (error) { return res.status(400).json({ erro: error.message }); }
+    const { query, terms, senderId, tipoChat: scopeType, chatId: scopeId, from, to, filesOnly, startDay, endDay, page, pageSize } = filters;
+    if (scopeType && !canUserAccessConversation(req.userId, scopeType, scopeId)) return res.status(403).json({ erro: 'Acesso negado a esta conversa.' });
+    const response = (resultados, total) => ({ resultados, total, pagina: page, por_pagina: pageSize, total_paginas: Math.ceil(total / pageSize), hasMore: page * pageSize < total, timezone: APP_TIMEZONE });
+    const hasFilters = senderId || from !== null || to !== null || startDay || endDay || filesOnly;
+    if (!query && !hasFilters) return res.json(response([], 0));
     const usersById = new Map(db.usuarios.map((user) => [Number(user.id), user.nome]));
     const messagesById = new Map(db.mensagens.map((message) => [Number(message.id), message]));
-
-    const resultados = db.mensagens
-      .filter((message) => canUserAccessMessage(req.userId, message))
+    const groupsById = new Map(db.grupos.map((group) => [Number(group.id), group]));
+    const groupAccess = new Map();
+    const accessible = (message) => {
+      if (!message || message.apagada || message.apagada_em) return false;
+      if (!message.grupo_id) return canUserAccessMessage(req.userId, message);
+      const groupId = Number(message.grupo_id);
+      if (!groupAccess.has(groupId)) groupAccess.set(groupId, usuarioPodeAcessarGrupo(req.userId, groupId));
+      return groupAccess.get(groupId);
+    };
+    const matches = db.mensagens
+      .filter((message) => accessible(message))
       .filter((message) => {
-        if (Number.isSafeInteger(senderId) && senderId > 0 && Number(message.usuario_id) !== senderId) return false;
+        if (scopeType === 'grupo' && Number(message.grupo_id) !== scopeId) return false;
+        if (scopeType === 'privado' && !isSamePrivateConversation(message, req.userId, scopeId)) return false;
+        if (senderId && Number(message.usuario_id) !== senderId) return false;
         if (filesOnly && message.tipo !== 'arquivo') return false;
         const createdAt = new Date(message.criado_em).getTime();
-        if (Number.isFinite(from) && createdAt < from) return false;
-        if (Number.isFinite(to) && createdAt >= to) return false;
-        if (query.length < 2) return true;
-        const reply = messagesById.get(Number(message.reply_to_id));
+        if ((from !== null || to !== null || startDay || endDay) && !Number.isFinite(createdAt)) return false;
+        if (from !== null && createdAt < from) return false;
+        if (to !== null && createdAt >= to) return false;
+        if (startDay || endDay) {
+          const parts = Object.fromEntries(adminMessageDayFormatter.formatToParts(new Date(createdAt)).map(part => [part.type, part.value]));
+          const day = `${parts.year}-${parts.month}-${parts.day}`;
+          if ((startDay && day < startDay) || (endDay && day > endDay)) return false;
+        }
+        if (!query) return true;
+        const target = messagesById.get(Number(message.reply_to_id));
+        const sameConversation = target && (message.grupo_id
+          ? Number(target.grupo_id) === Number(message.grupo_id)
+          : isSamePrivateConversation(target, message.usuario_id, message.usuario_destino_id));
+        const reply = sameConversation && accessible(target) ? target : null;
         const haystack = [
           usersById.get(Number(message.usuario_id)),
           message.conteudo,
           message.arquivo_nome_original,
           reply?.conteudo,
+          reply?.arquivo_nome_original,
           usersById.get(Number(reply?.usuario_id)),
           message.tipo === 'arquivo' ? 'arquivo anexo pdf imagem documento' : ''
         ].map(normalizeSearchText).join(' ');
-        return haystack.includes(query);
+        return terms.every(term => haystack.includes(term));
       })
-      .sort((a, b) => new Date(b.criado_em) - new Date(a.criado_em))
-      .slice(0, 80)
-      .map((raw) => {
-        const message = enrichMessage(raw);
+      .sort((a, b) => ((Date.parse(b.criado_em) || 0) - (Date.parse(a.criado_em) || 0)) || Number(b.id) - Number(a.id));
+    const resultados = matches
+      .slice((page - 1) * pageSize, page * pageSize)
+      .map((message) => {
         const tipoChat = message.grupo_id ? 'grupo' : 'privado';
         const chatId = message.grupo_id
           ? Number(message.grupo_id)
           : (Number(message.usuario_id) === Number(req.userId) ? Number(message.usuario_destino_id) : Number(message.usuario_id));
-        const grupo = message.grupo_id ? db.grupos.find((item) => Number(item.id) === Number(message.grupo_id)) : null;
-        const contato = !message.grupo_id ? db.usuarios.find((item) => Number(item.id) === Number(chatId)) : null;
+        const grupo = message.grupo_id ? groupsById.get(Number(message.grupo_id)) : null;
         return {
           id: message.id,
           tipoChat,
           chatId,
-          chatNome: grupo?.nome || contato?.nome || 'Conversa',
-          usuario_nome: message.usuario_nome,
+          chatNome: grupo?.nome || (!message.grupo_id ? usersById.get(chatId) : null) || 'Conversa',
+          usuario_nome: usersById.get(Number(message.usuario_id)) || 'Desconhecido',
           conteudo: message.tipo === 'arquivo' ? (message.arquivo_nome_original || 'Arquivo') : message.conteudo,
           tipo: message.tipo || 'texto',
           criado_em: message.criado_em
         };
       });
 
-    res.json({ resultados });
+    res.json(response(resultados, matches.length));
   } catch (err) {
     res.status(500).json({ erro: err.message });
   }
