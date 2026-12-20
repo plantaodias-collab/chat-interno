@@ -8,6 +8,7 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const path = require('path');
 const fs = require('fs');
+const { JsonPersistence } = require('./json-persistence');
 const os = require('os');
 const crypto = require('crypto');
 const { Readable } = require('stream');
@@ -290,80 +291,84 @@ app.get('/api/uploads/:fileName/thumb', verificarToken, (req, res) => {
 class SimpleDB {
   constructor() {
     this._externalSnapshotInProgress = false;
+    this._persistence = new JsonPersistence(DATA_DIR);
     this.reload();
   }
 
   reload() {
-    this.usuarios = this.loadFile('usuarios.json', []);
-    this.grupos = this.loadFile('grupos.json', []);
-    this.membros_grupo = this.loadFile('membros.json', []);
-    this.mensagens = this.loadFile('mensagens.json', []);
-    this.mensagens_apagadas = this.loadFile('mensagens-apagadas.json', []);
-    this.conversas_pendentes = this.loadFile('conversas-pendentes.json', []);
-    this.status_atendimento = this.loadFile('status-atendimento.json', {});
-    this.notas_conversa = this.loadFile('notas-conversa.json', {});
-    this.etiquetas_conversa = this.loadFile('etiquetas-conversa.json', {});
-    this.responsavel_conversa = this.loadFile('responsavel-conversa.json', {});
-    this.mensagens_agendadas = this.loadFile('mensagens-agendadas.json', []);
-    this.mensagens_prioritarias = this.loadFile('mensagens-prioritarias.json', []);
-    this.mensagens_fixadas = this.loadFile('mensagens-fixadas.json', []);
-    this.templates = this.loadFile('templates.json', []);
-    this.base_ia = this.loadFile('base-ia.json', DEFAULT_BASE_IA).map(normalizarFonteLegadaIa);
-    this.base_ia_versoes = this.loadFile('base-ia-versoes.json', []);
-    this.ia_historico = this.loadFile('ia-historico.json', []);
-    this.ia_feedback = this.loadFile('ia-feedback.json', []);
-    this.ia_melhorias = this.loadFile('ia-melhorias.json', []);
-    this.ia_config = this.loadFile('ia-config.json', { custo_medio_por_consulta: 0, orcamento_mensal: 0 });
-    this.ia_rascunhos = this.loadFile('ia-rascunhos.json', []);
-    this.auditoria = this.loadFile('auditoria.json', []);
-    this.admin_conversas = this.loadFile('admin-conversas.json', {});
-    this.push_subscriptions = this.loadFile('push-subscriptions.json', []);
-    this.escala_plantao = this.loadFile('escala-plantao.json', {
-      escreventes: [],
-      ferias: [],
-      escalas: []
-    });
-    this.painel_senhas = this.loadFile('painel-senhas.json', {
-      senhaAtual: '',
-      observacao: '',
-      atualizadoPor: '',
-      atualizadoEm: null
-    });
-    this.backup_agendamento = this.loadFile('backup-agendamento.json', getDefaultBackupSchedule());
+    this.invalidatePendingWrites();
+    const definitions = [
+      ['usuarios', 'usuarios.json', []],
+      ['grupos', 'grupos.json', []],
+      ['membros_grupo', 'membros.json', []],
+      ['mensagens', 'mensagens.json', []],
+      ['mensagens_apagadas', 'mensagens-apagadas.json', []],
+      ['conversas_pendentes', 'conversas-pendentes.json', []],
+      ['status_atendimento', 'status-atendimento.json', {}],
+      ['notas_conversa', 'notas-conversa.json', {}],
+      ['etiquetas_conversa', 'etiquetas-conversa.json', {}],
+      ['responsavel_conversa', 'responsavel-conversa.json', {}],
+      ['mensagens_agendadas', 'mensagens-agendadas.json', []],
+      ['mensagens_prioritarias', 'mensagens-prioritarias.json', []],
+      ['mensagens_fixadas', 'mensagens-fixadas.json', []],
+      ['templates', 'templates.json', []],
+      ['base_ia', 'base-ia.json', DEFAULT_BASE_IA],
+      ['base_ia_versoes', 'base-ia-versoes.json', []],
+      ['ia_historico', 'ia-historico.json', []],
+      ['ia_feedback', 'ia-feedback.json', []],
+      ['ia_melhorias', 'ia-melhorias.json', []],
+      ['ia_config', 'ia-config.json', { custo_medio_por_consulta: 0, orcamento_mensal: 0 }],
+      ['ia_rascunhos', 'ia-rascunhos.json', []],
+      ['auditoria', 'auditoria.json', []],
+      ['admin_conversas', 'admin-conversas.json', {}],
+      ['push_subscriptions', 'push-subscriptions.json', []],
+      ['escala_plantao', 'escala-plantao.json', {
+        escreventes: [],
+        ferias: [],
+        escalas: []
+      }],
+      ['painel_senhas', 'painel-senhas.json', {
+        senhaAtual: '',
+        observacao: '',
+        atualizadoPor: '',
+        atualizadoEm: null
+      }],
+      ['backup_agendamento', 'backup-agendamento.json', getDefaultBackupSchedule()]
+    ];
+    // Valida o conjunto existente antes de criar arquivos ausentes ou trocar
+    // o estado em memória. Um arquivo ilegível mantém o banco bloqueado.
+    const loaded = definitions.map(([property, name, fallback]) => ({
+      property, name, fallback, ...this._persistence.read(name, fallback)
+    }));
+    const next = Object.fromEntries(loaded.map(({ property, value }) => [property, value]));
+    next.base_ia = next.base_ia.map(normalizarFonteLegadaIa);
+    this._persistence.integrityError = null;
+    for (const entry of loaded) {
+      if (entry.missing) this.saveFile(entry.name, entry.fallback);
+    }
+    Object.assign(this, next);
+  }
+
+  invalidatePendingWrites() {
+    this._persistence.invalidate();
+    if (this._saveTimer) clearTimeout(this._saveTimer);
+    this._saveTimer = null;
+    this._pendingSave = false;
+    this._saveAgain = false;
   }
 
   loadFile(name, defaultValue) {
-    const filePath = path.join(DATA_DIR, name);
-
-    if (fs.existsSync(filePath)) {
-      try {
-        return JSON.parse(fs.readFileSync(filePath, 'utf8'));
-      } catch {
-        return defaultValue;
-      }
-    }
-
-    // Um volume novo deve nascer com estruturas neutras, nunca com cópias de
-    // dados operacionais mantidos no repositório. O provisionamento do primeiro
-    // administrador continua explícito e controlado pelo script de setup.
-    this.saveFile(name, defaultValue);
-    return defaultValue;
+    const loaded = this._persistence.read(name, defaultValue);
+    if (loaded.missing) this.saveFile(name, defaultValue);
+    return loaded.value;
   }
 
   saveFile(name, data) {
-    // Gravacao atomica sincrona: escreve em arquivo temporario e renomeia,
-    // evitando JSON corrompido se o processo cair no meio da escrita.
-    const filePath = path.join(DATA_DIR, name);
-    const tmpPath = `${filePath}.tmp`;
-    fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2));
-    fs.renameSync(tmpPath, filePath);
+    this._persistence.writeSync(name, data);
   }
 
   async saveFileAsync(name, data) {
-    const filePath = path.join(DATA_DIR, name);
-    const tmpPath = `${filePath}.tmp-${process.pid}`;
-    await fs.promises.writeFile(tmpPath, JSON.stringify(data, null, 2));
-    await fs.promises.rename(tmpPath, filePath);
+    return this._persistence.writeAsync(name, data);
   }
 
   // Lista [nomeDoArquivo, dados] usada tanto na escrita sincrona quanto na assincrona.
@@ -404,6 +409,7 @@ class SimpleDB {
   // reescrever todos os JSONs de forma sincrona a cada mensagem (o que travava
   // o event loop e causava atraso crescente entre as mensagens).
   save() {
+    if (this._persistence.integrityError) throw this._persistence.integrityError;
     this._pendingSave = true;
     if (this._saveTimer) return;
     this._saveTimer = setTimeout(() => this._runScheduledSave(), SAVE_DEBOUNCE_MS);
@@ -416,17 +422,27 @@ class SimpleDB {
       return;
     }
     this._saving = true;
+    const generation = this._persistence.generation;
+    const entries = this._fileEntries().map(([name, data]) => ({
+      name, data, revision: this._persistence.revisions.get(name) || 0
+    }));
     this._pendingSave = false;
     try {
-      for (const [name, data] of this._fileEntries()) {
+      for (const { name, data, revision } of entries) {
+        if (generation !== this._persistence.generation) break;
+        // Uma rota pode substituir uma coleção enquanto outro arquivo aguarda I/O.
+        // Nesse caso, a gravação direta mais recente tem precedência sobre o lote.
+        if (revision !== (this._persistence.revisions.get(name) || 0)) continue;
         await this.saveFileAsync(name, data);
       }
     } catch (err) {
-      console.error('Erro ao salvar dados (async):', err);
-      this._pendingSave = true; // tenta de novo na proxima janela
+      if (generation === this._persistence.generation) {
+        console.error('Erro ao salvar dados (async):', err.code || 'PERSISTENCE_ERROR');
+        this._pendingSave = !this._persistence.integrityError;
+      }
     } finally {
       this._saving = false;
-      if (this._saveAgain || this._pendingSave) {
+      if (!this._persistence.integrityError && (this._saveAgain || this._pendingSave)) {
         this._saveAgain = false;
         this.save();
       }
@@ -436,17 +452,14 @@ class SimpleDB {
   // Gravacao sincrona imediata de tudo. Usada em pontos criticos onde os dados
   // precisam estar no disco JA: antes de um backup e no encerramento do processo.
   flush() {
-    if (this._saveTimer) {
-      clearTimeout(this._saveTimer);
-      this._saveTimer = null;
-    }
-    this._pendingSave = false;
+    this.invalidatePendingWrites();
     try {
       for (const [name, data] of this._fileEntries()) {
         this.saveFile(name, data);
       }
-    } catch (err) {
-      console.error('Erro ao salvar dados (flush):', err);
+    } catch (error) {
+      this._pendingSave = true;
+      throw error;
     }
   }
 
@@ -1368,6 +1381,9 @@ async function restaurarBackupExterno({ backupId, client, config, stagingRoot, m
 function restoreBackupFromDirectory(backupPath) {
   if (!fs.existsSync(backupPath)) throw new Error('Backup nao encontrado');
   const manifest = validarManifestoBackup(backupPath);
+  // Persiste o estado atual e invalida renames pendentes antes da troca dos
+  // diretórios, conservando também um rollback com as alterações mais recentes.
+  db.flush();
   const transactionId = crypto.randomBytes(8).toString('hex');
   const stagingPath = fs.mkdtempSync(path.join(STORAGE_ROOT, `.restore-${transactionId}-`));
   const oldDataPath = path.join(STORAGE_ROOT, `.restore-previous-${transactionId}-data`);
@@ -1380,6 +1396,10 @@ function restoreBackupFromDirectory(backupPath) {
       fs.mkdirSync(path.dirname(destination), { recursive: true });
       fs.copyFileSync(source, destination);
       if (file.caminho.startsWith('data/')) JSON.parse(fs.readFileSync(destination, 'utf8'));
+    }
+    const stagedPersistence = new JsonPersistence(path.join(stagingPath, 'data'));
+    for (const [name, expected] of db._persistence.expectedTypes) {
+      stagedPersistence.read(name, expected === 'array' ? [] : {});
     }
     fs.mkdirSync(path.join(stagingPath, 'uploads'), { recursive: true });
     fs.renameSync(DATA_DIR, oldDataPath); movedData = true;
@@ -6885,7 +6905,9 @@ function encerrarComFlush(sinal) {
   try {
     db.flush();
   } catch (err) {
-    console.error('Erro no flush de encerramento:', err);
+    console.error('Erro no flush de encerramento:', err.code || 'PERSISTENCE_ERROR');
+    process.exit(1);
+    return;
   }
   process.exit(0);
 }
