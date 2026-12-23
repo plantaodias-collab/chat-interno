@@ -5729,6 +5729,15 @@ app.post('/api/mensagens/:id/reacoes', verificarToken, (req, res) => {
       : [];
 
     const jaTem = atuais.includes(Number(req.userId));
+    // Positivo e negativo representam uma unica resposta por pessoa.
+    if (emoji === '👍' || emoji === '👎') {
+      const oposta = emoji === '👍' ? '👎' : '👍';
+      if (Array.isArray(mensagem.reacoes[oposta])) {
+        mensagem.reacoes[oposta] = mensagem.reacoes[oposta]
+          .map(Number).filter((id) => id !== Number(req.userId));
+        if (!mensagem.reacoes[oposta].length) delete mensagem.reacoes[oposta];
+      }
+    }
     mensagem.reacoes[emoji] = jaTem
       ? atuais.filter((id) => Number(id) !== Number(req.userId))
       : [...atuais, Number(req.userId)];

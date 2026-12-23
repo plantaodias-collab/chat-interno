@@ -13652,3 +13652,33 @@ body.theme-dark .chat-draft-indicator {
   .template-preview { max-height: 114px; }
   .template-picker-footer { justify-content: flex-end; }
 }
+
+/* Respostas rapidas, visiveis tambem antes do primeiro voto. */
+.message-quick-votes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.message-quick-votes .message-vote {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid currentColor;
+  border-radius: 16px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.message-vote.positive { color: #166534; background: #f0fdf4; }
+.message-vote.negative { color: #b91c1c; background: #fef2f2; }
+.message-vote.positive[aria-pressed="true"] { color: #fff; background: #166534; border-color: #166534; }
+.message-vote.negative[aria-pressed="true"] { color: #fff; background: #b91c1c; border-color: #b91c1c; }
+.message-vote:hover { box-shadow: 0 0 0 2px currentColor; }
+.message-vote:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+body.theme-dark .message-vote.positive { color: #bbf7d0; background: #143b28; }
+body.theme-dark .message-vote.negative { color: #fecaca; background: #4c1d24; }
+body.theme-dark .message-vote.positive[aria-pressed="true"] { color: #fff; background: #166534; }
+body.theme-dark .message-vote.negative[aria-pressed="true"] { color: #fff; background: #b91c1c; }

@@ -5986,7 +5986,17 @@ function renderMessageRow(message) {
        </a>${filePreviewHtml}`
     : `<div class="message-text">${linkifyTextHtml(message.conteudo, query)}</div>${getLinkPreviewHtml(message.conteudo)}`;
 
-  const reactions = Object.entries(message.reacoes || {});
+  const quickVotesHtml = `<div class="message-quick-votes" role="group" aria-label="Responder com positivo ou negativo">
+    ${[['👍', 'Positivo', 'positive'], ['👎', 'Negativo', 'negative']].map(([emoji, label, variant]) => {
+      const users = message.reacoes?.[emoji];
+      const userIds = Array.isArray(users) ? users.map(Number) : [];
+      const active = userIds.includes(Number(usuarioAtual.id));
+      const names = getReactionNames(message, emoji, userIds);
+      const title = `${label}: ${names.length ? names.join(', ') : 'Nenhuma resposta'}${active ? '. Clique para retirar sua resposta.' : ''}`;
+      return `<button type="button" class="message-vote ${variant}" aria-pressed="${active}" aria-label="${label}: ${userIds.length} respostas" title="${escapeHtml(title)}" onclick="alternarReacao(${Number(message.id)}, '${emoji}')"><span aria-hidden="true">${emoji}</span> ${label} <strong>${userIds.length}</strong></button>`;
+    }).join('')}
+  </div>`;
+  const reactions = Object.entries(message.reacoes || {}).filter(([emoji]) => emoji !== '👍' && emoji !== '👎');
   const reactionsHtml = reactions.length
     ? `<div class="message-reactions">
         ${reactions.map(([emoji, users]) => {
@@ -6043,6 +6053,7 @@ function renderMessageRow(message) {
         <div class="message-sender">${escapeHtml(nomeMensagem)}</div>
         ${replyHtml}
         ${innerContent}
+        ${quickVotesHtml}
         ${reactionsHtml}
         <div class="message-time">${actionButtons} ${editedHtml} <span class="message-timestamp">${escapeHtml(horarioMensagem)}</span></div>
       </div>
@@ -6073,7 +6084,8 @@ function renderMessageRow(message) {
       <div class="message-sender">${escapeHtml(usuarioAtual.nome || 'Voce')}</div>
       ${replyHtml}
       ${innerContent}
-      ${reactionsHtml}
+      ${quickVotesHtml}
+        ${reactionsHtml}
       <div class="message-time">${actionButtons} ${editedHtml} <span class="message-timestamp">${escapeHtml(horarioMensagem)}</span> <span class="message-status ${statusClass}" title="${escapeHtml(statusTitle)}">${statusText}</span></div>
       ${resumoHtml}
     </div>

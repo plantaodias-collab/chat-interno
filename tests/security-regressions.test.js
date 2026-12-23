@@ -202,3 +202,48 @@ test('redefinição administrativa é individual, sinaliza somente a senha legad
   assert.match(client, /navigator\.clipboard\.writeText\(senha\)/);
   assert.doesNotMatch(client, /senha_temporaria[\s\S]{0,300}(?:localStorage|sessionStorage)/);
 });
+
+test('respostas positivo/negativo alternam, preservam outros votos e sao persistidas e emitidas', () => {
+  const vm = require('node:vm');
+  const route = server.slice(server.indexOf("app.post('/api/mensagens/:id/reacoes'"), server.indexOf("app.post('/api/mensagens/:id/prioridade'"));
+  let handler;
+  let saved = 0;
+  let emitted = 0;
+  let allowed = true;
+  const message = { id: 1, reacoes: { '👍': [2], '❤️': [1] } };
+  vm.runInNewContext(route, {
+    app: { post: (_path, _auth, callback) => { handler = callback; } },
+    verificarToken() {},
+    getMessageById: (id) => id === 1 ? message : null,
+    canUserAccessMessage: () => allowed,
+    db: { save() { saved++; } },
+    emitMessageUpdated: () => { emitted++; },
+    enrichMessage: (value) => value
+  });
+  function vote(emoji, id = 1) {
+    const result = { code: 200, body: null };
+    handler({ params: { id }, body: { emoji }, userId: 1 }, {
+      status(code) { result.code = code; return this; },
+      json(body) { result.body = body; return this; }
+    });
+    return result;
+  }
+  assert.equal(vote('👍').code, 200);
+  assert.deepEqual(Array.from(message.reacoes['👍']), [2, 1]);
+  vote('👎');
+  assert.deepEqual(Array.from(message.reacoes['👍']), [2]);
+  assert.deepEqual(Array.from(message.reacoes['👎']), [1]);
+  vote('👎');
+  assert.equal(message.reacoes['👎'], undefined);
+  vote('👎');
+  vote('👍');
+  assert.equal(message.reacoes['👎'], undefined);
+  assert.deepEqual(Array.from(message.reacoes['❤️']), [1]);
+  assert.equal(saved, 5);
+  assert.equal(emitted, 5);
+  allowed = false;
+  assert.equal(vote('👎').code, 403);
+  assert.equal(vote('👍', 99).code, 404);
+  assert.equal(saved, 5);
+  assert.equal(emitted, 5);
+});
