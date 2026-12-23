@@ -5993,7 +5993,7 @@ function renderMessageRow(message) {
       const active = userIds.includes(Number(usuarioAtual.id));
       const names = getReactionNames(message, emoji, userIds);
       const title = `${label}: ${names.length ? names.join(', ') : 'Nenhuma resposta'}${active ? '. Clique para retirar sua resposta.' : ''}`;
-      return `<button type="button" class="message-vote ${variant}" aria-pressed="${active}" aria-label="${label}: ${userIds.length} respostas" title="${escapeHtml(title)}" onclick="alternarReacao(${Number(message.id)}, '${emoji}')"><span aria-hidden="true">${emoji}</span> ${label} <strong>${userIds.length}</strong></button>`;
+      return `<button type="button" class="message-vote ${variant}" aria-pressed="${active}" aria-label="${label}: ${userIds.length} respostas" title="${escapeHtml(title)}" onclick="alternarReacao(${Number(message.id)}, '${emoji}')"><span aria-hidden="true">${emoji}</span>${userIds.length ? `<strong>${userIds.length}</strong>` : ''}</button>`;
     }).join('')}
   </div>`;
   const reactions = Object.entries(message.reacoes || {}).filter(([emoji]) => emoji !== '👍' && emoji !== '👎');
